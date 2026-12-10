@@ -1,11 +1,103 @@
 "use strict";
 
+// # sol   = plateforme   o pièce   E ennemi   P départ   F drapeau
+const NIVEAU = [
+  "                                                                                                    ",
+  "                                                                                                    ",
+  "                                                                                                    ",
+  "                                               ooo                                                  ",
+  "                                              =====                                                 ",
+  "                                                                                                    ",
+  "                                         o o                                           o o          ",
+  "        o                               =====                   E                     =====         ",
+  "       ===                                                      =====                               ",
+  "                           ooo                                                                      ",
+  "  P                 E   #######                   E                 o o           E             F   ",
+  "##############   ##################   #####################   ###########   ########################",
+  "##############   ##################   #####################   ###########   ########################",
+  "##############   ##################   #####################   ###########   ########################",
+];
+
+const CASE = 32; // taille d'une case en pixels
+
 class NiveauScene extends Phaser.Scene {
   constructor() {
     super("niveau");
   }
 
+  creerTextures() {
+    const g = this.add.graphics();
+
+
+    g.fillStyle(0x8b5a2b).fillRect(0, 0, CASE, CASE);
+    g.fillStyle(0x22c55e).fillRect(0, 0, CASE, 6);
+    g.generateTexture("sol", CASE, CASE);
+    g.clear();
+
+    
+    g.fillStyle(0x8b5a2b).fillRect(0, 0, CASE, CASE);
+    g.generateTexture("terre", CASE, CASE);
+    g.clear();
+
+    g.fillStyle(0xf97316).fillRect(0, 0, CASE, 12);
+    g.generateTexture("plateforme", CASE, 12);
+    g.clear();
+
+    
+    g.fillStyle(0x2563eb).fillRect(4, 0, 20, 28);
+    g.fillStyle(0xef4444).fillRect(2, 0, 24, 8);
+    g.generateTexture("joueur", 28, 28);
+    g.clear();
+
+    g.fillStyle(0xfacc15).fillCircle(8, 8, 8);
+    g.generateTexture("piece", 16, 16);
+    g.clear();
+
+    
+    g.fillStyle(0x7c2d12).fillRect(0, 6, 28, 22);
+    g.fillStyle(0xffffff).fillRect(5, 10, 6, 6).fillRect(17, 10, 6, 6);
+    g.generateTexture("ennemi", 28, 28);
+    g.clear();
+
+    g.fillStyle(0xffffff).fillRect(0, 0, 4, 96);
+    g.fillStyle(0x22c55e).fillTriangle(4, 0, 36, 12, 4, 24);
+    g.generateTexture("drapeau", 36, 96);
+    g.destroy();
+  }
+
   create() {
+    this.score = 0;
+    this.finie = false;
+    this.creerTextures();
+
+    const largeur = NIVEAU[0].length * CASE;
+    const hauteur = NIVEAU.length * CASE;
+    
+    this.physics.world.setBounds(0, 0, largeur, hauteur + 200);
+
+ 
+ 
+    this.sol = this.physics.add.staticGroup();
+    this.pieces = this.physics.add.staticGroup();
+    this.ennemis = this.physics.add.group();
+    let depart = { x: 64, y: 64 };
+
+    NIVEAU.forEach((ligne, rang) => {
+      [...ligne].forEach((car, col) => {
+   
+        const x = col * CASE + CASE / 2;
+        const y = rang * CASE + CASE / 2;
+        
+        const dessus = (NIVEAU[rang - 1] || "")[col];
+
+        if (car === "#") this.sol.create(x, y, dessus === "#" ? "terre" : "sol");
+        if (car === "=") this.sol.create(x, y - 10, "plateforme");
+        if (car === "o") this.pieces.create(x, y, "piece");
+        if (car === "E") this.ennemis.create(x, y, "ennemi");
+        if (car === "P") depart = { x, y };
+        if (car === "F") this.drapeau = this.physics.add.staticImage(x, y - 32, "drapeau");
+      });
+    });
   }
 
   update() {
