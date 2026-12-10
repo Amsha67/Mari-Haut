@@ -111,12 +111,34 @@ class NiveauScene extends Phaser.Scene {
 
     this.texte = this.add.text(16, 12, "Score : 0", { fontSize: "16px", color: "#FFFFFF" }).setScrollFactor(0);
     this.physics.add.overlap(this.joueur, this.pieces, this.ramasser, null, this);
+
+    this.physics.add.collider(this.ennemis, this.sol);
+    this.ennemis.children.iterate((ennemi) => ennemi.setVelocityX(-80));
   }
 
   ramasser(joueur, piece) {
     piece.destroy();
     this.score += 10;
     this.texte.setText(`Score : ${this.score}`);
+  }
+
+  solEn(col, rang) {
+    const ligne = NIVEAU[rang] || "";
+    return ligne[col] === "#" || ligne[col] === "=";
+  }
+
+  patrouiller(ennemi) {
+    if (!ennemi.body.blocked.down) return; 
+
+    const sens = ennemi.body.velocity.x < 0 ? -1 : 1;
+    
+    const devant = Math.floor((ennemi.x + sens * 16) / CASE);
+    const dessous = Math.floor(ennemi.y / CASE) + 1;
+    const vide = !this.solEn(devant, dessous);
+
+    if (vide || ennemi.body.blocked.left || ennemi.body.blocked.right) {
+      ennemi.setVelocityX(-sens * 80); // demi-tour
+    }
   }
 
   update() {
@@ -127,6 +149,8 @@ class NiveauScene extends Phaser.Scene {
 
     const auSol = this.joueur.body.blocked.down;
     if (this.touches.up.isDown && auSol) this.joueur.setVelocityY(-520);
+
+    this.ennemis.children.iterate((ennemi) => this.patrouiller(ennemi));
   }
 }
 
