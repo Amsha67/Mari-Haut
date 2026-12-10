@@ -108,6 +108,15 @@ class NiveauScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, largeur, hauteur);
     this.cameras.main.startFollow(this.joueur, true, 0.1, 0.1);
+
+    this.texte = this.add.text(16, 12, "Score : 0", { fontSize: "16px", color: "#FFFFFF" }).setScrollFactor(0);
+    this.physics.add.overlap(this.joueur, this.pieces, this.ramasser, null, this);
+  }
+
+  ramasser(joueur, piece) {
+    piece.destroy();
+    this.score += 10;
+    this.texte.setText(`Score : ${this.score}`);
   }
 
   update() {
