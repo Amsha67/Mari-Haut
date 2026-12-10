@@ -105,6 +105,9 @@ class NiveauScene extends Phaser.Scene {
     this.physics.add.collider(this.joueur, this.sol);
 
     this.touches = this.input.keyboard.createCursorKeys();
+
+    this.cameras.main.setBounds(0, 0, largeur, hauteur);
+    this.cameras.main.startFollow(this.joueur, true, 0.1, 0.1);
   }
 
   update() {
