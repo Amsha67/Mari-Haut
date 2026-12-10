@@ -103,9 +103,18 @@ class NiveauScene extends Phaser.Scene {
     this.joueur = this.physics.add.sprite(depart.x, depart.y, "joueur");
     this.joueur.setCollideWorldBounds(true);
     this.physics.add.collider(this.joueur, this.sol);
+
+    this.touches = this.input.keyboard.createCursorKeys();
   }
 
   update() {
+    
+    if (this.touches.left.isDown) this.joueur.setVelocityX(-200);
+    else if (this.touches.right.isDown) this.joueur.setVelocityX(200);
+    else this.joueur.setVelocityX(0);
+
+    const auSol = this.joueur.body.blocked.down;
+    if (this.touches.up.isDown && auSol) this.joueur.setVelocityY(-520);
   }
 }
 
