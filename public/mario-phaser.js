@@ -98,6 +98,11 @@ class NiveauScene extends Phaser.Scene {
         if (car === "F") this.drapeau = this.physics.add.staticImage(x, y - 32, "drapeau");
       });
     });
+
+    
+    this.joueur = this.physics.add.sprite(depart.x, depart.y, "joueur");
+    this.joueur.setCollideWorldBounds(true);
+    this.physics.add.collider(this.joueur, this.sol);
   }
 
   update() {
