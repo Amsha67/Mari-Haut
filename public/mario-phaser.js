@@ -114,6 +114,9 @@ class NiveauScene extends Phaser.Scene {
 
     this.physics.add.collider(this.ennemis, this.sol);
     this.ennemis.children.iterate((ennemi) => ennemi.setVelocityX(-80));
+
+    this.physics.add.overlap(this.joueur, this.ennemis, () => this.terminer("Noob"), null, this);
+    this.physics.add.overlap(this.joueur, this.drapeau, () => this.terminer("Ping"), null, this);
   }
 
   ramasser(joueur, piece) {
@@ -141,7 +144,26 @@ class NiveauScene extends Phaser.Scene {
     }
   }
 
+  
+  terminer(message) {
+    if (this.finie) return; 
+    this.finie = true;
+    this.physics.pause();
+    this.joueur.setTint(message === "Noob" ? 0xff0000 : 0x00ff00);
+
+    this.add.text(400, 200, message, { fontSize: "36px", color: "#F97316", fontStyle: "bold" })
+      .setOrigin(0.5)
+      .setScrollFactor(0);
+    this.add.text(400, 240, "Espace pour rejouer", { fontSize: "16px", color: "#FFFFFF" })
+      .setOrigin(0.5)
+      .setScrollFactor(0);
+
+    this.input.keyboard.once("keydown-SPACE", () => this.scene.restart());
+  }
+
   update() {
+    if (this.finie) return;
+
     
     if (this.touches.left.isDown) this.joueur.setVelocityX(-200);
     else if (this.touches.right.isDown) this.joueur.setVelocityX(200);
@@ -151,6 +173,8 @@ class NiveauScene extends Phaser.Scene {
     if (this.touches.up.isDown && auSol) this.joueur.setVelocityY(-520);
 
     this.ennemis.children.iterate((ennemi) => this.patrouiller(ennemi));
+
+    if (this.joueur.y > NIVEAU.length * CASE + 40) this.terminer("Noob");
   }
 }
 
