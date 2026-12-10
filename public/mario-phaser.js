@@ -140,7 +140,7 @@ class NiveauScene extends Phaser.Scene {
     const vide = !this.solEn(devant, dessous);
 
     if (vide || ennemi.body.blocked.left || ennemi.body.blocked.right) {
-      ennemi.setVelocityX(-sens * 80); // demi-tour
+      ennemi.setVelocityX(-sens * 80); 
     }
   }
 
