@@ -39,6 +39,36 @@ const RESSORT = -1700;
 //  !  mur de maison secrète, DEVANT le héros    k  cadeau caché derrière ce mur
 //  q  cadeau caché derrière un gros rocher ou buisson du premier plan
 // ---------------------------------------------------------------------
+// Coffres de glace SOUS TERRE : on ne touche pas au parcours au-dessus.
+// Un couvercle de glace dans le sol ; un saut piqué le casse, on tombe dans un petit terrier plein d'éclats
+// avec un trésor, puis on ressort en sautant par le trou.
+function ajouterCoffres(carteOrigine) {
+  const carte = carteOrigine.map((l) => l.split(""));
+  const L = carte[0].length, H = carte.length;
+  const sol = [];
+  for (let c = 0; c < L; c++) {
+    let r = 0;
+    while (r < H && !"#~".includes(carte[r][c])) r++;
+    sol.push(r);
+  }
+  const poses = [];
+  for (let c = 10; c < L - 12 && poses.length < 2; c++) {
+    if (poses.length && c - poses[poses.length - 1] < 20) continue;
+    const g = sol[c];
+    if (g + 2 >= H) continue; // il faut le couvercle (g), le terrier (g+1) et un plancher (g+2)
+    let ok = true;
+    for (let cc = c; cc <= c + 5 && ok; cc++) {
+      if (sol[cc] !== g || carte[g][cc] !== "#" || carte[g + 1][cc] !== "#" || carte[g + 2][cc] !== "#") ok = false;
+      if (!" oELBV".includes(carte[g - 1][cc])) ok = false; // pas sous une maison, une cheminée...
+    }
+    if (!ok) continue;
+    "GGGG".split("").forEach((ch, j) => { carte[g][c + 1 + j] = ch; });
+    "oZoo".split("").forEach((ch, j) => { carte[g + 1][c + 1 + j] = ch; });
+    poses.push(c);
+  }
+  return carte.map((l) => l.join(""));
+}
+
 const NIVEAUX = [
   {
     nom: "Le village endormi",
@@ -47,25 +77,26 @@ const NIVEAUX = [
     ambiance: {
       ciel: 0xffffff, brume: 0x2a1f4a, brumeAlpha: 0.32, aurore: null, vent: 0,
       milieu: { cle: "plan-barriere", bas: 830, echelle: 0.78, vitesse: 0.6 },
+      loin: { cle: "plan-village-loin", bas: 770, echelle: 1, vitesse: 0.4 },
     },
     aides: {
       1: "[←] [→]  pour courir\n[↑] ou [Espace]  pour sauter",
       2: "Saute, puis [↓] en l'air :\nSAUT PIQUÉ !",
-      3: "Fais un saut piqué sur une cheminée\npour rendre la Lumière à la maison",
+      3: "Ramasse autant d'éclats que le nombre\nau-dessus de la cheminée, puis saut piqué dedans !",
     },
     carte: [
       "                                                                                                                ",
       "                                                                                                                ",
-      "                                                                                                                ",
+      "                                                  oooooo                                                        ",
       "                                                                                                                ",
       "                                     3                                                                          ",
-      "                                                                                                                ",
+      "                   oooooo                                                                                       ",
       "                                                                                             ooo                ",
       "         ooo                  ooo       ^^^                              C                   ^^^                ",
       "     1   ^^^      oooo     2  ^^^      ^^^^^                    ooooo   ^^^                 ^^^^^ ---           ",
       "        ^^^^^     ====       ^^^^^      !k!        ooo          =====  ^^^^^     oooo        |f|                ",
-      "         |f|  o               |f|    C  !!!  E                        ^^^^^^^             E  |d|         F      ",
-      "   P     |d| o###     E       |d|  ############          q             |f|f|             ####################   ",
+      "         |f|  oJ              |f|    C  !!!  E                        ^^^^^^^             E  |d|         F      ",
+      "   P     |d| o###     E       |d|  ############ Y        q             |f|f|             ####################   ",
       "#########################   #######################   #####   E        f|d|f  ###    ###########################",
       "#########################www#######################   ###########################wwww###########################",
     ],
@@ -80,6 +111,12 @@ const NIVEAUX = [
       fond: "fond-steppe",
       milieu: { cle: "plan-lac", bas: 850, echelle: 0.82, vitesse: 0.4 },
     },
+    // Passage contemplatif au-dessus du lac gelé (colonnes de la carte)
+    panoramas: [{ de: 62, a: 85, zoom: 0.68, texte: [
+      "Le bourg était si paisible, pourtant…",
+      "Chaque hiver, le lac chantait sous les patins des enfants.",
+      "Puis la Lumière s'est éteinte, et la glace s'est tue.",
+    ] }],
     aides: {
       1: "Attention, la glace glisse !\nEt méfie-toi des glaçons !",
       2: "Saute sur le ressort\npour aller très haut",
@@ -88,15 +125,15 @@ const NIVEAUX = [
     carte: [
       "                                                                                                                                              ",
       "                                                                                                                                              ",
-      "                                                                                                                 oooo                         ",
+      "                                                                                                                 ooooooooo                    ",
       "                                                                                                                                              ",
       "                                                    oo                                                            ##                          ",
-      "                                                                                                                  ##                          ",
+      "                                                                                                 oooooo           ##                          ",
       "           ooo                                2     ##                                               oooo         ##              C           ",
       "           ^^^               ooo                    ## 3                                        C    ====         ##             ^^^          ",
       "        1 ^^^^^              ^^^                    ##                            o            ####               ##  GGGG      ^^^^^         ",
       "           |f|              ^^^^^                   ##       C                   ---           ####               ##  o oo     ^^^^^^^        ",
-      "           |d|          o    |f|            E    R  ##  GGGG###                           E    ####           R   ##  ####      |f|f|         ",
+      "           |d|          o    |f|            E    R  ##  GGGG###                           E  J ####           R Y ##  ####      |f|f|         ",
       "   P     #######      oo~oLo |d|          ######### ##  oooo###     ooooooooooo       q ############   L  q  ##############   E f|d|f         ",
       "###################~~~~~#~~~~~~~~~~   #########################                     ###################################################  F ###",
       "###################################www#########################wwwbbwwbbwwbbwwbbwwww##########################################################",
@@ -111,6 +148,7 @@ const NIVEAUX = [
       ciel: 0xffffff, brume: 0x2e1838, brumeAlpha: 0.26, aurore: null, vent: 160,
       fond: "fond-falaises",
       milieu: { cle: "plan-ponts", bas: 870, echelle: 0.88, vitesse: 0.45 },
+      proche: { cle: "plan-poteaux", bas: 930, echelle: 0.8, vitesse: 0.62 },
     },
     aides: {
       1: "Les corbeaux de suie gardent le ciel.\nSaute-leur dessus !",
@@ -119,16 +157,16 @@ const NIVEAUX = [
     carte: [
       "                                                                                                                                                        ",
       "                                                                                                                                                        ",
-      "                                                                                                                                                        ",
+      "                                                                           oooooo                                                                       ",
       "                                                                                                                                                        ",
       "                                                              ooo                                                                                       ",
-      "                       2                                                                             V                          C                       ",
-      "         1                                      C        V                                C                                    ^^^                      ",
+      "               oooooo  2                                                                             V                          C                       ",
+      "         1                                      C        V                                C                     oooooo         ^^^                      ",
       "              V                         V      ^^^                                    V  ^^^                                  ^^^^^     V               ",
       "                      ooooooo                 ^^^^^   ooooooo                           ^^^^^     ooooooo           oooo     ^^^^^^^      ---           ",
       "                                             ^^^^^^^                                   ^^^^^^^                      ====      |f|f|                     ",
-      "          ooooooo    T              B         |f|f|  T           T            B  q      |f|f|    T              E             f|d|f  E            F     ",
-      "   P     #########                ######    E f|d|f            R            ~~~~~~~ L   f|d|f                 #####       B ###########  q      #####   ",
+      "          oJooooo    T              B         |f|f|  T           T            B  q      |f|f|    T              E             f|d|f  E            F     ",
+      "   P     #########                ######    E f|d|f            R         Y  ~~~~~~~ L   f|d|f               J #####       B ###########  q      #####   ",
       "#####################         #######################         ###       ~~~~#######~~~~~~~~~~~~~~         ##############################################",
       "#####################wwwwwwwww#######################         ###wwwwwww#########################         ##############################################",
     ],
@@ -139,26 +177,64 @@ const NIVEAUX = [
     ombre: true,
     glacons: false,
     vitesseEnnemis: 1.35,
-    ambiance: { ciel: 0xffb8a8, brume: 0x3a1c3e, brumeAlpha: 0.3, aurore: 0xff8fd0, vent: 30 },
+    ambiance: {
+      ciel: 0xffffff, brume: 0x3a1c3e, brumeAlpha: 0.22, aurore: null, vent: 30,
+      fond: "fond-place",
+      milieu: { cle: "plan-toits", bas: 840, echelle: 0.85, vitesse: 0.38 },
+      proche: { cle: "plan-marche", bas: 920, echelle: 0.8, vitesse: 0.6 },
+    },
     aides: {},
     carte: [
       "                                                                                                                                                                            ",
       "                                                                                                                                                                            ",
-      "                                                                                                                                                                            ",
+      "                                                                     oooooo                                                                                                 ",
       "                                                                        oo                                                                                                  ",
       "                                                                                                                                                       V                    ",
-      "                                                                        ##                                V                                                                 ",
+      "                                oooooo                                  ##                                V                                                                 ",
       "             V                                              V           ##                  V                                       C            C           ^^^            ",
       "                                                C                       ##                                                         ^^^         ####         ^^^^^           ",
       "                                               ###       ooooooo        ##                            ooooooooo             ooooo ^^^^^        ####          !k!            ",
       "                                               ###                      ##                                                  -----^^^^^^^       ####   E   L  !!!            ",
-      "            E           oLoooo                 ###      T               ## GGGGG           q  B      T                  L         |f|f|   B    #### ##############    F     ",
-      "   P     #####        oo~~~~~~oEo         B #######  E               R  ##  o ooo C     L ~~~~~~~ q                 E #####   E   f|d|f  ###############################    ",
+      "            E           oLooJo                 ###      T               ## GGGGG           q  B      T                  L         |f|f|   B    #### ##############    F     ",
+      "   P     #####        oo~~~~~~oEo         B #######  E             Y R  ##  o ooo C     L ~~~~~~~ q                 E #####   E   f|d|f  ###############################    ",
       "#################   ~~~~######~~~~~    #################          #################   ~~~~#######~~~~           ############################################################",
       "#################www###############    #################wwwwwwwwww#################   ###############wwwwwwwwwww############################################################",
     ],
   },
 ];
+
+// Niveau secret : on y entre en trouvant tous les cadeaux cachés d'un niveau
+const NIVEAU_SECRET = {
+  nom: "L'atelier secret",
+  sousTitre: "Sous le village, l'atelier du Grand Éteigneur",
+  atelier: true,
+  glacons: false,
+  vitesseEnnemis: 1.15,
+  ambiance: {
+    ciel: 0xffffff, brume: 0x1a1028, brumeAlpha: 0.22, aurore: null, vent: 0, fond: "fond-atelier2", sansNeige: true,
+    milieu: { cle: "plan-atelier-milieu", bas: 905, echelle: 0.62, vitesse: 0.55 },
+  },
+  aides: {
+    1: "L'atelier secret du Grand Éteigneur !\nRamasse un maximum d'éclats",
+    2: "Prends le jetpack,\npuis le traîneau-fusée !",
+  },
+  carte: [
+      "                                                                                                    ",
+      "                                                                                                    ",
+      "                                               oooooo                                               ",
+      "                                                                       ooo                          ",
+      "                  ooooo                                                                             ",
+      "                                                     oooooo                                         ",
+      "             ooo                                        ooo                                         ",
+      "             ===                        oooo                                                        ",
+      "      1  ooo          ooooo             ====2            oKo              oooo          ooo         ",
+      "         ===          -----   oooooo                     ===              ====oooo      ===         ",
+      "              ooo            --------                                        ------                 ",
+      "   P       E       R    E             L   E   Y  J                E   L R   E        L q B    F     ",
+      "##############   #############      ################            ##############    ##################",
+      "##############   #############      ################            ##############    ##################",
+  ],
+};
 
 const HISTOIRE = [
   { image: "histoire1", teinte: 0xffffff, texte: "Chaque hiver, le petit village de Givrebourg brillait de mille lumières. Les enfants dansaient autour du grand sapin." },
@@ -287,6 +363,11 @@ class Sons {
         this.note(2400, t, 0.08, { type: "triangle", vol: 0.08, vers: 1800 });
         this.note(2000, t + 0.1, 0.08, { type: "triangle", vol: 0.08, vers: 1500 });
         break;
+      case "fusee":
+        this.note(90, t, 0.5, { type: "sawtooth", vol: 0.07, vers: 420 });
+        this.bruit(t, 1.1, 0.22, "bandpass", 700);
+        this.bruit(t + 0.4, 1.4, 0.12, "lowpass", 300);
+        break;
       case "clic":
         this.note(880, t, 0.06, { type: "sine", vol: 0.1 });
         break;
@@ -318,7 +399,7 @@ class Sons {
       while (prochain < this.ctx.currentTime + 0.4) {
         // Le style peut changer à tout moment : on le relit à chaque note
         const style = this.style;
-        const croche = 60 / [92, 84, 108, 100][style] / 2;
+        const croche = 60 / [92, 84, 108, 100, 76, 138][style] / 2;
         const i = pas % melodie.length;
         const n = melodie[i];
         const b = basses[Math.floor(i / 8) % basses.length];
@@ -347,6 +428,24 @@ class Sons {
           }
           if (i % 2 === 0) this.note(F(b - 12 + (i % 4 === 2 ? 12 : 0)), t, croche * 0.9, { type: "triangle", vol: 0.13, sortie: M });
           if (i % 4 === 2) this.bruit(t, 0.06, 0.04, "highpass", 6000);
+        } else if (style === 4) {
+          // Atelier secret : boîte à musique mécanique un peu fausse, tic-tac d'horloge et engrenages
+          if (n) {
+            this.note(F(n - 12), t, croche * 2.4, { type: "triangle", vol: 0.12, vers: F(n - 12) * 0.985, sortie: M });
+            this.note(F(n + 7), t + croche * 0.5, croche * 0.6, { type: "sine", vol: 0.025, sortie: M });
+          }
+          this.bruit(t, 0.025, i % 2 ? 0.035 : 0.06, "highpass", i % 2 ? 5000 : 3000);
+          if (i % 8 === 0) this.note(F(b - 12), t, croche * 8, { type: "sawtooth", vol: 0.035, sortie: M });
+          if (i % 16 === 6) this.bruit(t, 0.25, 0.08, "bandpass", 400);
+          if (i % 16 === 7) this.bruit(t, 0.18, 0.06, "bandpass", 650);
+        } else if (style === 5) {
+          // Boss : rapide et sombre, basse qui martèle, grosse caisse, caisse claire et cloche d'alarme
+          if (n) this.note(F(n - 12), t, croche * 1.1, { type: "square", vol: 0.045, sortie: M });
+          if (n && i % 2 === 0) this.note(F(n), t, croche * 0.9, { type: "triangle", vol: 0.08, sortie: M });
+          this.note(F(b - 12 + (i % 2 ? 7 : 0)), t, croche * 0.8, { type: "sawtooth", vol: 0.06, sortie: M });
+          if (i % 4 === 0) this.note(150, t, 0.25, { type: "sine", vol: 0.35, vers: 45, sortie: M });
+          if (i % 4 === 2) this.bruit(t, 0.12, 0.12, "highpass", 1800);
+          if (i % 32 === 0) [b + 24, b + 27, b + 31].forEach((x) => this.note(F(x), t, croche * 6, { type: "sine", vol: 0.04, sortie: M }));
         } else {
           // Niveau 4 : version de fête, accords et grelots
           if (n) {
@@ -363,9 +462,9 @@ class Sons {
     }, 100);
   }
 
-  // 0 = village, 1 = steppe, 2 = vent, 3 = fête
+  // 0 = village, 1 = steppe, 2 = vent, 3 = fête, 4 = atelier secret, 5 = boss
   changerStyle(n) {
-    this.style = Math.max(0, Math.min(3, n));
+    this.style = Math.max(0, Math.min(5, n));
   }
 
   arreterMusique() {
@@ -507,6 +606,48 @@ function creerTexturesSol(scene, n) {
 }
 
 // Une touche de clavier dessinée (fond clair, lettre sombre), pour la distinguer du texte
+// Traîneau-fusée : le traîneau du jeu + un réacteur en cuivre dessiné par le code
+// Modèles de maisons peintes (coordonnées dans une image) : cheminée (cx, haut), sol, rebords [x1, x2, y]
+const MAISONS = {
+  "maison-d1": { cx: 322, haut: 62, sol: 360, echelle: 0.9, rebords: [] },
+  "maison-d2": { cx: 230, haut: 68, sol: 520, echelle: 0.85, rebords: [[78, 160, 232], [80, 190, 357], [420, 470, 357]] },
+  "maison-d3": { cx: 245, haut: 62, sol: 600, echelle: 0.85, rebords: [[60, 190, 242], [290, 370, 337], [45, 180, 442]] },
+  "maison-d4": { cx: 268, haut: 55, sol: 430, echelle: 0.9, rebords: [[175, 380, 292], [120, 245, 372]] },
+  "maison-d5": { cx: 430, haut: 55, sol: 450, echelle: 0.8, rebords: [] },
+};
+
+function creerTextureFusee(scene) {
+  if (scene.textures.exists("traineau-fusee")) return;
+  const img = scene.textures.get("traineau").getSourceImage();
+  const D = 48;
+  const tex = scene.textures.createCanvas("traineau-fusee", img.width + D, img.height);
+  const c = tex.getContext();
+  // Ailerons
+  c.fillStyle = "#1a1430";
+  c.beginPath(); c.moveTo(14, 64); c.lineTo(30, 44); c.lineTo(46, 44); c.lineTo(40, 64); c.fill();
+  c.beginPath(); c.moveTo(14, 82); c.lineTo(26, 96); c.lineTo(40, 96); c.lineTo(40, 82); c.fill();
+  // Corps du réacteur
+  const g = c.createLinearGradient(0, 60, 0, 86);
+  g.addColorStop(0, "#5a5680"); g.addColorStop(0.45, "#2a2440"); g.addColorStop(1, "#140f22");
+  c.fillStyle = g;
+  c.beginPath(); c.moveTo(10, 62); c.lineTo(84, 62); c.arc(84, 73, 11, -Math.PI / 2, Math.PI / 2); c.lineTo(10, 84); c.fill();
+  // Tuyère
+  c.fillStyle = "#140f22";
+  c.beginPath(); c.moveTo(0, 58); c.lineTo(12, 64); c.lineTo(12, 82); c.lineTo(0, 88); c.fill();
+  c.fillStyle = "#ffb040"; c.fillRect(0, 62, 3, 22);
+  // Bagues de cuivre
+  c.fillStyle = "#c8803a";
+  [22, 40, 58].forEach((x) => c.fillRect(x, 62, 5, 22));
+  c.fillStyle = "#f0c070";
+  [22, 40, 58].forEach((x) => c.fillRect(x, 63, 5, 3));
+  // Le traîneau par-dessus
+  c.drawImage(img, D, 0);
+  // Petite tuyère avant (rétrofusée du retour)
+  c.fillStyle = "#140f22"; c.fillRect(img.width + D - 10, 74, 10, 12);
+  c.fillStyle = "#c8803a"; c.fillRect(img.width + D - 3, 76, 3, 8);
+  tex.refresh();
+}
+
 function touche(scene, x, y, nom, taille = 26) {
   // Dans le style du jeu : touche sombre bordée d'or, lettre dorée, un peu de neige posée dessus
   const t = scene.add.text(0, 0, nom, { fontFamily: POLICE_TITRE, fontSize: `${taille}px`, color: OR }).setOrigin(0.5);
@@ -574,11 +715,24 @@ class Chargement extends Phaser.Scene {
     this.load.image("couche-lointaine", "images/couche-lointaine.png");
     this.load.image("couche-proche", "images/couche-proche.png");
     // Fonds panoramiques propres à certains niveaux
+    this.load.image("fond-atelier", "images/fond-atelier.jpg");
+    // Niveau secret et mini-jeu de la maison (images Gemini)
+    this.load.image("fond-atelier2", "images/fond-atelier2.jpg");
+    this.load.image("piece-maison", "images/piece-maison.jpg");
+    ["plan-atelier-milieu", "atelier-devant-haut", "atelier-devant-bas", "buche", "part-buche", "couteau", "assiette"]
+      .forEach((c) => this.load.image(c, "images/" + c + ".png"));
+    ["cage", "caisse", "jouets", "etabli", "robot"].forEach((n) => this.load.image("atelier-" + n, "images/atelier-" + n + ".png"));
+    this.load.spritesheet("enfants", "images/enfants.png", { frameWidth: 205, frameHeight: 230 });
+    this.load.spritesheet("fenetre-enfant", "images/fenetre-enfant.png", { frameWidth: 102, frameHeight: 130 });
     this.load.image("fond-steppe", "images/fond-steppe.jpg");
     this.load.image("fond-falaises", "images/fond-falaises.jpg");
     this.load.image("plan-lac", "images/plan-lac.png");
     this.load.image("plan-barriere", "images/plan-barriere.png");
     this.load.image("plan-ponts", "images/plan-ponts.png");
+    this.load.image("plan-poteaux", "images/plan-poteaux.png");
+    this.load.image("plan-toits", "images/plan-toits.png");
+    this.load.image("plan-marche", "images/plan-marche.png");
+    this.load.image("fond-place", "images/fond-place.jpg");
     this.load.image("premier-plan", "images/premier-plan.png");
     this.load.image("ecran-titre", "images/ecran-titre.jpg");
     this.load.image("sol", "images/sol.png");
@@ -587,7 +741,8 @@ class Chargement extends Phaser.Scene {
     this.load.image("plateforme", "images/plateforme.png");
     this.load.image("traineau", "images/traineau.png");
     this.load.image("boule", "images/boule.png");
-    this.load.image("boss", "images/boss.png");
+    this.load.spritesheet("boss-combat", "images/boss-combat.png", { frameWidth: 478, frameHeight: 600 });
+    this.load.image("jetpack", "images/jetpack.png");
     this.load.image("cadre", "images/cadre.png");
     // (noms en -v2 : les nouvelles images de l'intro, pour ne pas les confondre avec les anciennes)
     this.load.image("histoire1", "images/histoire1-v2.jpg");
@@ -609,6 +764,16 @@ class Chargement extends Phaser.Scene {
     this.load.spritesheet("impact", "images/impact-neige.png", { frameWidth: 96, frameHeight: 64 });
     this.load.spritesheet("sapin", "images/sapin-anim.png", { frameWidth: 192, frameHeight: 256 });
     this.load.spritesheet("maison", "images/maison.png", { frameWidth: 256, frameHeight: 256 });
+    // Maisons peintes (éteinte / allumée), traîneau-fusée, décor vivant
+    [["maison-d1", 465, 380], ["maison-d2", 538, 560], ["maison-d3", 408, 640], ["maison-d4", 412, 470], ["maison-d5", 639, 470]]
+      .forEach(([cle, w, h]) => this.load.spritesheet(cle, "images/" + cle + ".png", { frameWidth: w, frameHeight: h }));
+    this.load.spritesheet("traineau-fusee", "images/traineau-fusee.png", { frameWidth: 254, frameHeight: 96 });
+    this.load.spritesheet("chouette", "images/chouette.png", { frameWidth: 151, frameHeight: 110 });
+    this.load.spritesheet("renne", "images/renne.png", { frameWidth: 108, frameHeight: 150 });
+    this.load.spritesheet("guirlande", "images/guirlande.png", { frameWidth: 640, frameHeight: 121 });
+    this.load.spritesheet("lanterne-celeste", "images/lanterne-celeste.png", { frameWidth: 109, frameHeight: 130 });
+    this.load.image("plan-village-loin", "images/plan-village-loin.png");
+    ["boite", "panneau", "banc", "bonhomme-deco", "buches", "luge"].forEach((n) => this.load.image("deco-" + n, "images/deco-" + n + ".png"));
     this.load.spritesheet("bloc", "images/bloc-glace.png", { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet("lanterne", "images/lanterne.png", { frameWidth: 96, frameHeight: 144 });
     this.load.spritesheet("etoile", "images/etoile.png", { frameWidth: 64, frameHeight: 64 });
@@ -621,8 +786,12 @@ class Chargement extends Phaser.Scene {
     this.creerAnimations();
     sons = new Sons(this.sound);
 
-    const niveau = parseInt(new URLSearchParams(window.location.search).get("niveau"), 10);
-    if (niveau === NIVEAUX.length + 1) {
+    const parametre = new URLSearchParams(window.location.search).get("niveau");
+    const niveau = parseInt(parametre, 10);
+    if (parametre === "secret") {
+      // ?niveau=secret : directement le niveau secret
+      this.scene.start("jeu", { niveau: 0, secret: true, vies: 3, score: 0 });
+    } else if (niveau === NIVEAUX.length + 1) {
       // ?niveau=5 : directement le boss
       this.scene.start("boss", { vies: 3, score: 0 });
     } else if (niveau >= 1 && niveau <= NIVEAUX.length) {
@@ -839,6 +1008,32 @@ class Chargement extends Phaser.Scene {
       });
     });
     // Cristal de glace qui luit dans la terre
+    // Fond du terrier de glace : paroi de terre gelée avec pierres, racines et givre
+    toile("terrier-fond", 256, 64, (c) => {
+      const grad = c.createLinearGradient(0, 0, 0, 64);
+      grad.addColorStop(0, "#241a36"); grad.addColorStop(1, "#140e20");
+      c.fillStyle = grad; c.fillRect(0, 0, 256, 64);
+      // pierres arrondies
+      c.fillStyle = "#2f2544";
+      [[18, 44, 14, 9], [70, 50, 18, 10], [128, 40, 12, 8], [176, 48, 20, 11], [232, 42, 13, 9], [100, 20, 10, 7], [205, 16, 11, 7], [40, 14, 9, 6]].forEach(([x, y, rx, ry]) => {
+        c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
+      });
+      c.fillStyle = "rgba(160,150,200,0.18)";
+      [[18, 40, 9, 3], [70, 45, 12, 3], [176, 43, 13, 3], [232, 38, 8, 2]].forEach(([x, y, rx, ry]) => {
+        c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
+      });
+      // racines qui pendent du plafond
+      c.strokeStyle = "#3a2c48"; c.lineWidth = 2;
+      [[30, 22], [88, 16], [150, 26], [196, 14], [244, 20]].forEach(([x, l]) => {
+        c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + 6, l / 2, x - 2, l); c.stroke();
+      });
+      // givre le long du plafond
+      c.fillStyle = "rgba(200,230,255,0.35)";
+      for (let x = 0; x < 256; x += 8) c.fillRect(x, 0, 5, 2 + ((x * 7) % 5));
+      // petits points de cristal
+      c.fillStyle = "rgba(159,230,255,0.7)";
+      [[58, 30], [118, 56], [164, 30], [222, 58], [12, 26]].forEach(([x, y]) => c.fillRect(x, y, 2, 2));
+    });
     toile("cristal", 48, 48, (c) => {
       c.fillStyle = "#9fe6ff";
       [[24, 8, 8], [14, 18, 6], [34, 20, 5]].forEach(([x, y, l]) => {
@@ -951,6 +1146,7 @@ class Menu extends Phaser.Scene {
 
   create() {
     const fond = this.add.image(L_ECRAN / 2, H_ECRAN / 2, "ecran-titre").setDisplaySize(L_ECRAN, H_ECRAN);
+    if (sons) sons.changerStyle(0);
     this.tweens.add({ targets: fond, scale: fond.scale * 1.04, duration: 14000, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.add.rectangle(0, 0, L_ECRAN, H_ECRAN, 0x0d0a18, 0.35).setOrigin(0);
     neige(this);
@@ -1030,7 +1226,7 @@ class Menu extends Phaser.Scene {
       "[←] [→]  ou  [Q] [D] : courir",
       "[↑] , [Z] ou [Espace] : sauter (reste appuyé pour sauter plus haut)",
       "[↓] ou [S] en l'air : SAUT PIQUÉ",
-      "Saut piqué sur une cheminée : rendre la Lumière à la maison",
+      "Saut piqué sur une cheminée : rendre la Lumière (il faut le nombre d'éclats affiché)",
       "Saut piqué : casse les blocs de glace et bat les bonshommes de neige",
       "[E] : lancer une boule (combat final)",
       "[Échap] : pause    ·    [M] : couper la musique",
@@ -1126,16 +1322,17 @@ class Jeu extends Phaser.Scene {
 
   init(data) {
     this.numero = data.niveau || 0;
+    this.secret = !!data.secret;
     this.vies = data.vies || 3;
     this.scoreDepart = data.score || 0;
     this.score = this.scoreDepart;
   }
 
   create() {
-    this.def = NIVEAUX[this.numero];
-    if (sons) sons.changerStyle(this.numero);
+    this.def = this.secret ? NIVEAU_SECRET : NIVEAUX[this.numero];
+    if (sons) sons.changerStyle(this.secret ? 4 : this.numero);
     creerTexturesSol(this, this.numero);
-    this.carte = this.def.carte;
+    this.carte = this.secret ? this.def.carte : ajouterCoffres(this.def.carte);
     this.largeur = this.carte[0].length * CASE;
     this.hauteur = this.carte.length * CASE;
 
@@ -1166,6 +1363,125 @@ class Jeu extends Phaser.Scene {
     this.creerMecaniques();
 
     this.cameras.main.fadeIn(500);
+    this.preparerPanoramas();
+  }
+
+  // ---------- Passages contemplatifs : la caméra recule pour montrer le grand décor ----------
+  // Trois caméras : le fond (ciel, panorama) et l'interface restent fixes, seul le monde recule.
+  preparerPanoramas() {
+    this.panoActif = null;
+    this.textePanoVu = false;
+    this.camFond = this.camUI = null;
+    if (!this.def.panoramas || this.secret) return;
+    const main = this.cameras.main;
+    this.camFond = this.cameras.add(0, 0, L_ECRAN, H_ECRAN);
+    this.camUI = this.cameras.add(0, 0, L_ECRAN, H_ECRAN);
+    // Ordre de dessin : fond, monde, interface
+    this.cameras.cameras = [this.camFond, main, this.camUI];
+    this.camFond.fadeIn(500);
+    this.camUI.fadeIn(500);
+    // Les effets de la caméra principale (fondus, flashs) s'appliquent aussi au fond et à l'interface
+    if (!main.panoBranche) {
+      main.panoBranche = true;
+      ["fadeOut", "fadeIn", "flash"].forEach((nom) => {
+        const original = main[nom].bind(main);
+        main[nom] = (...args) => {
+          const sc = main.scene;
+          [sc.camFond, sc.camUI].forEach((c) => c && sc.cameras.cameras.includes(c) && c[nom](...args));
+          return original(...args);
+        };
+      });
+    }
+    // Bandes noires de cinéma (interface)
+    this.bandes = [-80, H_ECRAN].map((y) => this.add.rectangle(0, y, L_ECRAN, 80, 0x07050d).setOrigin(0).setScrollFactor(0).setDepth(150).setData("y0", y));
+    this.trierCameras();
+  }
+
+  // Chaque objet n'est dessiné que par sa caméra
+  trierCameras() {
+    if (!this.camFond) return;
+    const main = this.cameras.main;
+    const bitFond = this.camFond.id, bitMain = main.id, bitUI = this.camUI.id;
+    this.children.list.forEach((o) => {
+      const fixe = o.scrollFactorX === 0 && o.scrollFactorY === 0;
+      if (!fixe) o.cameraFilter = bitFond | bitUI;
+      else if (o.depth < 0) o.cameraFilter = bitMain | bitUI;
+      else o.cameraFilter = bitMain | bitFond;
+    });
+  }
+
+  majPanoramas() {
+    if (!this.camFond) return;
+    this.trierCameras();
+    const cam = this.cameras.main;
+    const col = this.joueur.x / CASE;
+    const zone = this.finie ? null : this.def.panoramas.find((z) => col >= z.de && col <= z.a);
+    if (zone && this.panoActif !== zone) {
+      this.panoActif = zone;
+      // On laisse de la place au-dessus du monde : le recul montre le ciel, jamais le dessous du sol
+      cam.setBounds(0, -700, this.largeur, this.hauteur + 700);
+      cam.zoomTo(zone.zoom || 0.7, 2200, "Sine.easeInOut", true);
+      this.bandes.forEach((b) => this.tweens.add({ targets: b, y: b.getData("y0") + (b.getData("y0") < 0 ? 72 : -72), duration: 1200, ease: "Sine.easeInOut" }));
+      // L'interface s'efface un peu : on regarde le paysage
+      this.elementsInterface = this.children.list.filter((o) => o.scrollFactorX === 0 && o.depth >= 90 && o.depth < 150);
+      this.tweens.add({ targets: this.elementsInterface, alpha: 0.2, duration: 800 });
+      cam.setFollowOffset(-180, 60);
+      if (zone.texte) this.textePanorama(zone.texte);
+      this.animerPanorama(zone);
+    } else if (!zone && this.panoActif) {
+      this.panoActif = null;
+      cam.zoomTo(1, 1600, "Sine.easeInOut", true, (c, t) => {
+        if (t === 1 && !this.panoActif) cam.setBounds(0, 0, this.largeur, this.hauteur);
+      });
+      cam.setFollowOffset(0, 0);
+      (this.textesPano || []).filter((t) => t.active).forEach((t) => { this.tweens.killTweensOf(t); this.tweens.add({ targets: t, alpha: 0, duration: 500, onComplete: () => t.destroy() }); });
+      this.textesPano = [];
+      this.bandes.forEach((b) => this.tweens.add({ targets: b, y: b.getData("y0"), duration: 900, ease: "Sine.easeInOut" }));
+      this.tweens.add({ targets: (this.elementsInterface || []).filter((o) => o.active), alpha: 1, duration: 800 });
+    }
+  }
+
+  // Texte poétique : les lignes apparaissent l'une après l'autre en bas de l'écran, puis s'effacent
+  textePanorama(lignes) {
+    if (this.textePanoVu) return; // une seule fois par partie du niveau
+    this.textePanoVu = true;
+    lignes.forEach((ligne, i) => {
+      const t = texte(this, L_ECRAN / 2, 150 + i * 50, ligne, 36, CREME, POLICE_TITRE).setOrigin(0.5).setScrollFactor(0).setDepth(151).setAlpha(0);
+      t.setShadow(0, 2, "#000000", 8);
+      this.textesPano = (this.textesPano || []).concat(t);
+      this.tweens.add({ targets: t, alpha: 0.95, duration: 1400, delay: 1500 + i * 2200 });
+      this.tweens.add({ targets: t, alpha: 0, duration: 1600, delay: 1500 + lignes.length * 2200 + 3500, onComplete: () => t.destroy() });
+    });
+  }
+
+  // Le décor s'anime pendant le passage : aurore plus forte, lanternes célestes, rennes, étoile filante
+  animerPanorama(zone) {
+    const alea = Phaser.Math.Between;
+    for (let i = 0; i < 9; i++) {
+      this.time.delayedCall(i * 450, () => {
+        const x = alea(150, L_ECRAN - 150);
+        const l = this.add.image(x, H_ECRAN + 40, "lueur").setScrollFactor(0).setDepth(-9.1).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc060).setScale(alea(10, 18) / 100);
+        const coeur = this.textures.exists("lanterne-celeste")
+          ? this.add.image(x, H_ECRAN + 40, "lanterne-celeste", 1).setScale(alea(14, 24) / 100).setScrollFactor(0).setDepth(-9.05)
+          : null;
+        const cibles = coeur ? [l, coeur] : [l];
+        this.tweens.add({ targets: cibles, y: alea(60, 260), x: x + alea(-160, 160), duration: alea(9000, 13000), ease: "Sine.out",
+          onComplete: () => this.tweens.add({ targets: cibles, alpha: 0, duration: 1500, onComplete: () => cibles.forEach((c) => c.destroy()) }) });
+      });
+    }
+    // Une grande étoile filante traverse le ciel
+    this.time.delayedCall(1800, () => {
+      const e = this.add.image(200, 80, "etincelle").setScrollFactor(0).setDepth(-9.4).setBlendMode(Phaser.BlendModes.ADD).setScale(14, 0.6).setAngle(14).setAlpha(0);
+      this.tweens.add({ targets: e, x: 1300, y: 360, alpha: { from: 1, to: 0 }, duration: 1600, onComplete: () => e.destroy() });
+    });
+    // Un troupeau de rennes passe au loin
+    if (this.textures.exists("renne") && this.anims.exists("renne-marche")) {
+      for (let k = 0; k < 4; k++) {
+        const r = this.add.sprite(-80 - k * 80, alea(715, 745), "renne").setOrigin(0.5, 1).setScrollFactor(0).setDepth(-7.6)
+          .setScale(alea(30, 38) / 100).setTint(0x2a2444).play({ key: "renne-marche", startFrame: k % 4 });
+        this.tweens.add({ targets: r, x: L_ECRAN + 120, duration: 20000 + k * 900, onComplete: () => r.destroy() });
+      }
+    }
   }
 
   // ---------- Décor en couches (parallaxe) ----------
@@ -1176,6 +1492,13 @@ class Jeu extends Phaser.Scene {
     this.devant = this.add.tileSprite(0, 0, L_ECRAN, H_ECRAN, "premier-plan").setOrigin(0).setScrollFactor(0).setDepth(40);
 
     const amb = this.def.ambiance;
+    // Atelier secret : chaînes qui pendent en haut, engrenages et enclume en bas, devant le jeu
+    this.devantHaut = this.devantBas = null;
+    if (this.def.atelier && this.textures.exists("atelier-devant-haut")) {
+      this.devant.setVisible(false);
+      this.devantHaut = this.add.tileSprite(0, -40, L_ECRAN, 520 * 0.8, "atelier-devant-haut").setOrigin(0).setScrollFactor(0).setDepth(40).setTileScale(0.8).setAlpha(0.92);
+      this.devantBas = this.add.tileSprite(0, H_ECRAN - 150, L_ECRAN, 340 * 0.8, "atelier-devant-bas").setOrigin(0).setScrollFactor(0).setDepth(40).setTileScale(0.8);
+    }
     // Niveau avec son propre fond panoramique : il remplace le ciel ET les couches du village
     this.fond = null;
     if (amb.fond) {
@@ -1196,6 +1519,23 @@ class Jeu extends Phaser.Scene {
       this.milieu.setTileScale(m.echelle);
       this.milieu.setData("vitesse", m.vitesse);
     }
+    // Plan proche (devant la brume, derrière le jeu) : étals, poteaux…
+    this.loin = null;
+    if (amb.loin && this.textures.exists(amb.loin.cle)) {
+      const m = amb.loin;
+      const h = this.textures.get(m.cle).getSourceImage().height * m.echelle;
+      this.loin = this.add.tileSprite(0, m.bas - h, L_ECRAN, h, m.cle).setOrigin(0).setScrollFactor(0).setDepth(-8.5);
+      this.loin.setTileScale(m.echelle);
+      this.loin.setData("vitesse", m.vitesse);
+    }
+    this.proche2 = null;
+    if (amb.proche) {
+      const m = amb.proche;
+      const h = H_ECRAN * m.echelle;
+      this.proche2 = this.add.tileSprite(0, m.bas - h, L_ECRAN, h, m.cle).setOrigin(0).setScrollFactor(0).setDepth(-6.8);
+      this.proche2.setTileScale(m.echelle);
+      this.proche2.setData("vitesse", m.vitesse);
+    }
     // Le bas de l'écran s'assombrit : le dessous du sol recule
     this.add.image(0, H_ECRAN - 90, "degrade-bas").setOrigin(0).setDisplaySize(L_ECRAN, 90).setScrollFactor(0).setDepth(30);
     // Aurore dans le ciel (certains niveaux)
@@ -1214,7 +1554,7 @@ class Jeu extends Phaser.Scene {
       .setScrollFactor(0)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(41);
-    neige(this, 42, amb.vent);
+    if (!amb.sansNeige) neige(this, 42, amb.vent);
   }
 
   appliquerChaleur(c) {
@@ -1239,17 +1579,8 @@ class Jeu extends Phaser.Scene {
     this.proche.setTint(fois(melange(0x9092c4, 0xfaf2f2)));
     if (this.fond) this.fond.setTint(melange(0xc4c6e4, 0xfff4ec));
     if (this.milieu) this.milieu.setTint(melange(0x6e6f9c, 0xb8b2d0));
-    // Les lanternes de la rue se rallument avec le village
-    if (this.lanternes) {
-      const allumees = Math.round(c * this.lanternes.length);
-      this.lanternes.forEach((l, i) => {
-        const on = i < allumees;
-        if (on === l.allumee) return;
-        l.allumee = on;
-        l.sprite.setFrame(on ? 1 : 0);
-        l.halo.setVisible(on);
-      });
-    }
+    if (this.proche2) this.proche2.setTint(melange(0x8a88b0, 0xd8d0e4));
+    if (this.loin) this.loin.setTint(melange(0x56588a, 0x9c98c4));
     this.voileChaud.setAlpha(0.06 * c);
   }
 
@@ -1261,6 +1592,114 @@ class Jeu extends Phaser.Scene {
       ease: "Sine.inOut",
       onUpdate: (tw) => this.appliquerChaleur(tw.getValue()),
     });
+  }
+
+  prendreJetpack(jp) {
+    // Le contact peut être compté deux fois dans la même image : on ne le prend qu'une fois
+    if (!jp.active || jp.getData("pris")) return;
+    jp.setData("pris", true);
+    const halo = jp.getData("halo"), nom = jp.getData("nom");
+    if (halo) halo.destroy();
+    if (nom) nom.destroy();
+    jp.destroy();
+    // Si la scène a été relancée, les objets de l'ancien jetpack n'existent plus
+    if (this.sacJet && !this.sacJet.active) this.sacJet = null;
+    this.jetpackFin = this.time.now + 8000;
+    sons.jouer("ressort");
+    this.bulle(this.joueur.x, this.joueur.y - 80, "Jetpack ! Reste appuyé sur Saut pour voler", 30);
+    if (!this.sacJet) {
+      this.sacJet = this.add.image(0, 0, "jetpack").setDepth(19).setScale(1.2);
+      this.jaugeJet = this.add.rectangle(0, 0, 60, 7, 0xffd27a).setDepth(21);
+      this.flammeJet = this.add.particles(0, 0, "etincelle", {
+        speedY: { min: 160, max: 280 }, speedX: { min: -25, max: 25 },
+        scale: { start: 1.3, end: 0 }, alpha: { start: 1, end: 0 },
+        tint: [0xfff0a0, 0xffb040, 0xff6020], lifespan: 300, frequency: 20, blendMode: "ADD", emitting: false,
+      }).setDepth(18.5);
+    }
+  }
+
+  majJetpack(toucheSaut, auSol) {
+    if (!this.sacJet) return;
+    const j = this.joueur;
+    const reste = this.jetpackFin - this.time.now;
+    const actif = reste > 0 && !this.finie;
+    this.sacJet.setVisible(actif);
+    this.jaugeJet.setVisible(actif);
+    if (!actif) {
+      this.flammeJet.stop();
+      return;
+    }
+    const dos = j.flipX ? 14 : -14;
+    this.sacJet.setPosition(j.x + dos, j.y + 4).setFlipX(j.flipX);
+    this.jaugeJet.setPosition(j.x, j.y - 52);
+    this.jaugeJet.width = 60 * (reste / 8000);
+    this.jaugeJet.setFillStyle(reste < 2000 && Math.floor(reste / 150) % 2 ? 0xff7a7a : 0xffd27a);
+    this.flammeJet.setPosition(j.x + dos, j.y + 26);
+    if (toucheSaut && !this.pique && !auSol) {
+      j.setVelocityY(Math.max(j.body.velocity.y - 140, -480));
+      this.sautEnCours = false;
+      this.flammeJet.start();
+    } else {
+      this.flammeJet.stop();
+    }
+  }
+
+  // Traîneau-fusée : on monte dessus, il décolle, file vers les éclats en hauteur, puis revient
+  majFusee(t) {
+    const now = this.time.now;
+    const etat = t.getData("etat");
+    const x0 = t.getData("x0");
+    const y0 = t.getData("y0");
+    const t0 = t.getData("t0");
+    const flamme = t.getData("flamme");
+    const fleche = t.getData("fleche");
+    const dessus = this.traineauSous === t && now - this.tempsTraineau < 150;
+    const changer = (e) => {
+      t.setData({ etat: e, t0: now });
+      // Image peinte : 0 éteint, 1 étincelles, 2 grande flamme
+      if (t.getData("peint")) t.setFrame({ allumage: 1, monte: 2, avance: 2, descend: 1 }[e] || 0);
+    };
+    switch (etat) {
+      case "attente":
+        t.setVelocity(0, 0);
+        if (dessus && now - t0 > 900) {
+          changer("allumage");
+          sons.jouer("fusee");
+          flamme.start();
+          if (fleche) fleche.setVisible(false);
+          this.tweens.add({ targets: t, angle: { from: -2, to: 2 }, duration: 60, yoyo: true, repeat: 4, onComplete: () => t.setAngle(0) });
+        }
+        break;
+      case "allumage":
+        if (now - t0 > 550) changer("monte");
+        break;
+      case "monte":
+        t.setVelocity(0, -240);
+        if (t.y <= y0 - t.getData("montee") * CASE) { t.y = y0 - t.getData("montee") * CASE; changer("avance"); }
+        break;
+      case "avance":
+        t.setVelocity(340, 0);
+        if (t.x >= x0 + 10 * CASE) { t.x = x0 + 10 * CASE; changer("pause"); flamme.stop(); }
+        break;
+      case "pause":
+        t.setVelocity(0, 0);
+        if (now - t0 > 1500) { changer("retour"); t.getData("flammeRetour").start(); }
+        break;
+      case "retour":
+        t.setVelocity(-260, 0);
+        if (t.x <= x0) { t.x = x0; changer("descend"); t.getData("flammeRetour").stop(); flamme.start(); }
+        break;
+      case "descend":
+        t.setVelocity(0, 150);
+        if (t.y >= y0) {
+          t.y = y0;
+          t.setVelocity(0, 0);
+          changer("attente");
+          flamme.stop();
+          if (fleche) fleche.setVisible(true);
+        }
+        break;
+    }
   }
 
   // Câble de téléphérique au-dessus de chaque ravin, avec un poteau de chaque côté
@@ -1307,7 +1746,54 @@ class Jeu extends Phaser.Scene {
       this.tweens.add({ targets: sprite, angle: { from: -3, to: 3 }, duration: 1600 + col * 7, yoyo: true, repeat: -1, ease: "Sine.inOut" });
       this.lanternes.push({ sprite, halo, allumee: false });
     }
-    Phaser.Utils.Array.Shuffle(this.lanternes);
+    // Des chouettes dorment sur certains lampadaires : elles se réveillent et s'envolent quand on approche
+    this.chouettes = [];
+    if (this.textures.exists("chouette") && !this.def.atelier) {
+      this.lanternes.forEach((l, i) => {
+        if (i % 3 !== 1) return;
+        const o = this.add.sprite(l.sprite.x - 22, l.sprite.y - 6, "chouette", 0).setOrigin(0.5, 1).setScale(0.42).setDepth(-2.9);
+        this.chouettes.push(o);
+      });
+    }
+    // Chaque lampadaire dépend de la cheminée la plus proche : il s'allume quand cette maison est rallumée
+    const cheminees = this.cheminees.getChildren();
+    this.lanternes.forEach((l) => {
+      let mieux = null;
+      cheminees.forEach((c) => { if (!mieux || Math.abs(c.x - l.sprite.x) < Math.abs(mieux.x - l.sprite.x)) mieux = c; });
+      l.cheminee = mieux;
+    });
+  }
+
+  majChouettes() {
+    if (!this.chouettes) return;
+    const j = this.joueur;
+    this.chouettes.forEach((o) => {
+      if (!o.active || o.getData("partie")) return;
+      const d = Phaser.Math.Distance.Between(o.x, o.y, j.x, j.y);
+      if (d < 170) {
+        o.setData("partie", true).setFrame(2);
+        const sens = j.x > o.x ? -1 : 1;
+        o.setFlipX(sens < 0);
+        this.tweens.add({ targets: o, x: o.x + sens * 700, y: o.y - 520, duration: 2600, ease: "Sine.in", onComplete: () => o.destroy() });
+        this.tweens.add({ targets: o, scaleY: 0.34, duration: 140, yoyo: true, repeat: 9 });
+      } else o.setFrame(d < 420 ? 1 : 0);
+    });
+  }
+
+  allumerLanternes(cheminee) {
+    (this.lanternes || []).forEach((l) => {
+      if (l.cheminee !== cheminee || l.allumee) return;
+      l.allumee = true;
+      // Les lampadaires s'allument en cascade depuis la maison
+      const delai = 600 + Math.abs(l.sprite.x - cheminee.x) * 0.6;
+      this.time.delayedCall(delai, () => {
+        l.sprite.setFrame(1);
+        l.halo.setVisible(true).setScale(0.2);
+        this.tweens.add({ targets: l.halo, scale: 0.9, duration: 400, ease: "Back.out" });
+        this.fxOr.explode(8, l.sprite.x, l.sprite.y + 40);
+        if (sons) sons.jouer("clic");
+      });
+    });
   }
 
   // Rang du dessus du sol dans une colonne (null s'il y a un trou)
@@ -1398,6 +1884,26 @@ class Jeu extends Phaser.Scene {
       const x = col * CASE + CASE / 2;
       const y = rs * CASE + 8;
       const t = Math.random();
+      if (this.def.atelier && this.textures.exists("atelier-cage") && Math.random() < 0.25 && plat(col, rs, 1)) {
+        // Objets de l'atelier : cage de Lumière volée, caisse, jouets cassés, établi, robot éteint
+        const n = Phaser.Utils.Array.GetRandom(["cage", "caisse", "jouets", "etabli", "robot"]);
+        const o = this.add.image(x, y, "atelier-" + n).setOrigin(0.5, 1).setDepth(-2).setFlipX(Math.random() < 0.5).setTint(0xc8bcd8);
+        if (n === "cage") {
+          const h = this.add.image(x, y - 60, "lueur").setBlendMode(Phaser.BlendModes.ADD).setDepth(-2.1).setScale(0.5).setAlpha(0.5);
+          this.tweens.add({ targets: h, alpha: 0.25, duration: 900, yoyo: true, repeat: -1 });
+        }
+        col += 3;
+        continue;
+      }
+      if (!this.def.atelier && Math.random() < 0.2 && plat(col, rs, 1)) {
+        // Objets du village : boîte aux lettres, panneau, banc, bonhomme, bûches, luge
+        const n = Phaser.Utils.Array.GetRandom(["boite", "panneau", "banc", "bonhomme-deco", "buches", "luge"]);
+        if (this.textures.exists("deco-" + n)) {
+          this.add.image(x, y, "deco-" + n).setOrigin(0.5, 1).setScale(alea(85, 105) / 100).setDepth(-2).setFlipX(Math.random() < 0.5).setTint(0xb8b4d0);
+          col += 3;
+          continue;
+        }
+      }
       if (t < 0.35 && plat(col, rs, 1)) {
         this.add.image(x, y, "congere").setOrigin(0.5, 1).setScale(alea(110, 130) / 100, alea(90, 130) / 100).setDepth(Math.random() < 0.4 ? 19 : -2);
         col += 2;
@@ -1418,7 +1924,10 @@ class Jeu extends Phaser.Scene {
 
   creerMaisons() {
     const est = (r, c) => (this.carte[r] || "")[c] === "^";
+    const habillees = this.habillerMaisons();
+    this.casesHabillees = habillees;
     this.toits.forEach(({ col, rang }) => {
+      if (habillees.has(rang + "," + col)) return;
       const x = col * CASE + CASE / 2;
       const y = rang * CASE;
       // Bout d'un avant-toit (rien dessous) : pointe en spirale vers l'extérieur
@@ -1429,6 +1938,70 @@ class Jeu extends Phaser.Scene {
         this.add.image(x, y + CASE - 2, "stalactites").setOrigin(0.5, 0).setScale(0.7, 0.8).setDepth(-0.4);
       }
     });
+  }
+
+  // Les maisons construites en cases reçoivent l'image d'une maison peinte (Gemini) :
+  // on garde les toits à paliers (on marche dessus) et les façades secrètes, mais on ne voit plus les cases.
+  habillerMaisons() {
+    const habillees = new Set();
+    if (!this.textures.exists("maison-d1")) return habillees;
+    const carte = this.carte;
+    const estMaison = (r, c) => "^|fd!k".includes((carte[r] || "")[c] || " ");
+    const vu = new Set();
+    const tuiles = new Map();
+    this.tuilesMaison.forEach((t) => tuiles.set(t.rang + "," + t.col, t));
+    carte.forEach((ligne, r0) => [...ligne].forEach((ch, c0) => {
+      if (!estMaison(r0, c0) || vu.has(r0 + "," + c0)) return;
+      // On rassemble toutes les cases de cette maison
+      const pile = [[r0, c0]], cases = [];
+      vu.add(r0 + "," + c0);
+      while (pile.length) {
+        const [r, c] = pile.pop();
+        cases.push([r, c]);
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dr, dc]) => {
+          const k = (r + dr) + "," + (c + dc);
+          if (estMaison(r + dr, c + dc) && !vu.has(k)) { vu.add(k); pile.push([r + dr, c + dc]); }
+        });
+      }
+      if (cases.length < 3) return;
+      const rs = cases.map((x) => x[0]), cs = cases.map((x) => x[1]);
+      const haut = Math.min(...rs), bas = Math.max(...rs), gauche = Math.min(...cs), droite = Math.max(...cs);
+      const secrete = cases.some(([r, c]) => "!k".includes(carte[r][c]));
+      const paliers = new Set(cases.filter(([r, c]) => carte[r][c] === "^").map(([r]) => r)).size;
+      const largeur = (droite - gauche + 1) * CASE, hauteur = (bas - haut + 1) * CASE;
+      // Modèle dont les proportions collent le mieux ; une maison à plusieurs paliers prend la rangée en escalier
+      let choix = "maison-d1", ecart = Infinity;
+      ["maison-d1", "maison-d2", "maison-d3", "maison-d4", "maison-d5"].forEach((cle) => {
+        const d = MAISONS[cle];
+        const W = this.textures.get(cle).get(0).width * 0.8;
+        const e = (hauteur + 50) / (d.sol - d.haut);
+        let diff = Math.abs(W * e - largeur) / largeur;
+        if (paliers >= 2 && (cle === "maison-d5" || cle === "maison-d2")) diff -= 0.3;
+        if (cle === "maison-d4") diff += 0.4; // les pilotis ne vont pas avec une maison pleine
+        if (diff < ecart) { ecart = diff; choix = cle; }
+      });
+      const d = MAISONS[choix];
+      const tex = this.textures.get(choix).get(0);
+      const e = (hauteur + 50) / (d.sol - d.haut);
+      const x = (gauche + droite + 1) / 2 * CASE;
+      const y = (bas + 1) * CASE + 6;
+      const m = this.add.sprite(x, y, choix, 0).setOrigin(0.5, d.sol / tex.height).setScale(e).setTint(0xa8a4c4);
+      m.setDepth(secrete ? 24.9 : -1.6);
+      if (secrete) this.facadesPeintes.push(m);
+      // On cache les cases ; les toits gardent juste leur bande de neige (là où on marche)
+      cases.forEach(([r, c]) => {
+        habillees.add(r + "," + c);
+        const t = tuiles.get(r + "," + c);
+        if (!t) return;
+        if (t.toit) t.sprite.setCrop(0, 0, 64, 16);
+        else t.sprite.setVisible(false);
+      });
+      // La maison avec une cheminée dessus s'allumera à la livraison
+      this.maisonsConstruites.forEach((mc) => {
+        if (mc.col >= gauche - 1 && mc.col <= droite + 1 && mc.rang < bas) mc.peinte = m;
+      });
+    }));
+    return habillees;
   }
 
   // ---------- Mécaniques propres à chaque niveau ----------
@@ -1477,7 +2050,10 @@ class Jeu extends Phaser.Scene {
     if (!this.def.glacons) return;
     const libre = (r, c) => " o".includes((this.carte[r] || "")[c] || "#");
     const places = [];
+    const habillees = this.casesHabillees || new Set();
     this.toits.forEach(({ col, rang }) => {
+      // pas de glaçon sous un palier de maison peinte (l'avant-toit n'est plus dessiné)
+      if (habillees.has(rang + "," + col)) return;
       // bout d'avant-toit : rien dessous, et de la place pour passer
       if (libre(rang + 1, col) && libre(rang + 2, col)) places.push({ col, rang });
     });
@@ -1550,6 +2126,7 @@ class Jeu extends Phaser.Scene {
       const dedans = this.facadesAvant.some((f) => Math.abs(f.x - j.x) < 100 && Math.abs(f.y - j.y) < 100);
       const cible = dedans ? 0.25 : 1;
       this.facadesAvant.forEach((f) => f.setAlpha(f.alpha + (cible - f.alpha) * 0.15));
+      this.facadesPeintes.forEach((f) => f.setAlpha(f.alpha + (Math.max(cible, 0.35) - f.alpha) * 0.15));
     }
   }
 
@@ -1577,6 +2154,12 @@ class Jeu extends Phaser.Scene {
     // Plan du milieu : maisons et sapins du village, un peu dans la brume
     for (let x = alea(100, 400); x < etendue(0.8); x += alea(380, 700)) {
       const maison = !this.def.ambiance.fond && Math.random() < 0.6;
+      if (this.def.atelier) {
+        // Atelier secret : de grands engrenages qui tournent dans la pénombre
+        const g = this.add.image(x, alea(250, 650), "engrenage").setScale(alea(25, 50) / 10).setScrollFactor(0.8).setDepth(-6.5).setTint(0x2a2040);
+        this.tweens.add({ targets: g, angle: Math.random() < 0.5 ? 360 : -360, duration: alea(18000, 30000), repeat: -1 });
+        continue;
+      }
       const o = maison
         ? this.add.image(x, 790, "maison", 0).setScale(alea(80, 110) / 100)
         : this.add.image(x, 790, "sapin", 0).setScale(alea(80, 125) / 100);
@@ -1595,7 +2178,9 @@ class Jeu extends Phaser.Scene {
     for (let x = alea(600, 1200); x < etendue(1.35); x += alea(1100, 1900)) {
       const choix = Math.random();
       let o;
-      if (choix < 0.5) o = this.add.image(x, 990, "sapin", 0).setScale(alea(140, 190) / 100);
+      if (this.def.atelier && this.devantHaut) continue;
+      if (this.def.atelier) o = this.add.image(x, 1000, "engrenage").setScale(alea(50, 70) / 10).setOrigin(0.5);
+      else if (choix < 0.5) o = this.add.image(x, 990, "sapin", 0).setScale(alea(140, 190) / 100);
       else if (choix < 0.8) o = this.add.image(x, 960, "cheminee", 0).setScale(alea(220, 300) / 100).setAngle(alea(-8, 8));
       else o = this.add.image(x, 1000, "maison", 0).setScale(alea(110, 140) / 100);
       o.setOrigin(0.5, 1).setScrollFactor(1.35).setDepth(45).setTint(0x0a0714).setAlpha(0.96);
@@ -1605,6 +2190,8 @@ class Jeu extends Phaser.Scene {
 
   // ---------- Ciel vivant ----------
   creerCielVivant() {
+    // En intérieur (atelier secret) : pas de ciel, donc ni étoiles filantes, ni traîneaux, ni lanternes
+    if (this.def.atelier || this.secret || (this.def.ambiance || {}).sansNeige) return;
     const alea = Phaser.Math.Between;
 
     // Étoiles filantes
@@ -1636,8 +2223,43 @@ class Jeu extends Phaser.Scene {
       });
       this.tweens.add({ targets: t, y: t.y - 30, duration: 1800, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     };
+    // Des lanternes célestes montent doucement du village : plus il est rallumé, plus il y en a
+    const lanterneCeleste = () => {
+      if (this.def.atelier || Math.random() > 0.35 + this.chaleur * 0.65) return;
+      const x = alea(100, L_ECRAN - 100);
+      const l = this.add.image(x, H_ECRAN + 40, "lueur").setScrollFactor(0).setDepth(-9.1).setBlendMode(Phaser.BlendModes.ADD);
+      l.setScale(alea(6, 12) / 100).setTint(0xffc060).setAlpha(0.9);
+      l.setScale(alea(10, 16) / 100);
+      const coeur = this.textures.exists("lanterne-celeste")
+        ? this.add.image(x, H_ECRAN + 40, "lanterne-celeste", 1).setScale(alea(12, 22) / 100).setScrollFactor(0).setDepth(-9.05)
+        : this.add.rectangle(x, H_ECRAN + 40, 5, 7, 0xffe0a0).setScrollFactor(0).setDepth(-9.05);
+      const duree = alea(14000, 20000);
+      this.tweens.add({
+        targets: [l, coeur], y: alea(40, 200), x: x + alea(-120, 120), duration: duree, ease: "Sine.out",
+        onComplete: () => this.tweens.add({ targets: [l, coeur], alpha: 0, duration: 1500, onComplete: () => { l.destroy(); coeur.destroy(); } }),
+      });
+      this.tweens.add({ targets: l, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 });
+    };
+    this.time.addEvent({ delay: 2600, loop: true, callback: lanterneCeleste });
     this.time.delayedCall(4000, traineauLointain);
     this.time.addEvent({ delay: 26000, loop: true, callback: traineauLointain });
+
+    // Un petit troupeau de rennes traverse l'horizon de temps en temps
+    if (this.textures.exists("renne") && !this.def.atelier) {
+      if (!this.anims.exists("renne-marche")) this.anims.create({ key: "renne-marche", frames: this.anims.generateFrameNumbers("renne", { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
+      const troupeau = () => {
+        const versDroite = Math.random() < 0.5;
+        const n = Phaser.Math.Between(2, 3);
+        const sol = alea(700, 760);
+        for (let k = 0; k < n; k++) {
+          const r = this.add.sprite(versDroite ? -80 - k * 70 : L_ECRAN + 80 + k * 70, sol + alea(-6, 6), "renne").setOrigin(0.5, 1);
+          r.setScale(alea(30, 38) / 100).setScrollFactor(0).setDepth(-7.6).setTint(0x2a2444).setFlipX(!versDroite).play({ key: "renne-marche", startFrame: k % 4 });
+          this.tweens.add({ targets: r, x: versDroite ? L_ECRAN + 120 : -120, duration: 32000 + k * 1500, onComplete: () => r.destroy() });
+        }
+      };
+      this.time.delayedCall(9000, troupeau);
+      this.time.addEvent({ delay: 38000, loop: true, callback: troupeau });
+    }
 
     // Des vols de corbeaux au loin
     this.time.addEvent({
@@ -1672,18 +2294,28 @@ class Jeu extends Phaser.Scene {
     this.blocs = this.physics.add.staticGroup();
     this.fragiles = this.physics.add.staticGroup();
     this.cadeaux = this.physics.add.staticGroup();
+    this.tresors = this.physics.add.staticGroup();
+    this.jetpacks = this.physics.add.staticGroup();
+    this.jetpackFin = 0;
     this.eclatsGroupe = this.physics.add.staticGroup();
     this.cheminees = this.physics.add.staticGroup();
     this.ressorts = this.physics.add.staticGroup();
     this.ennemis = this.physics.add.group();
     this.traineaux = this.physics.add.group({ allowGravity: false, immovable: true });
+    this.fusees = this.physics.add.group({ allowGravity: false, immovable: true });
     this.boules = this.physics.add.group();
     this.fleches = [];
     this.pieges = [];
     this.glacons = this.physics.add.group();
     this.banquises = this.physics.add.group({ allowGravity: false, immovable: true });
     this.fenetresMaisons = [];
+    this.tuilesMaison = [];
+    this.facadesPeintes = [];
     this.maisonsConstruites = [];
+    this.sacJet = null;
+    this.eclatsPerdus = null; // groupe de l'ancienne partie détruit au redémarrage de la scène (cause du gel)
+    this.jetpackFin = 0;
+    this.nMaisons = 0;
     this.facadesAvant = [];
     this.caches = [];
     this.toits = [];
@@ -1723,6 +2355,7 @@ class Jeu extends Phaser.Scene {
           case "^": {
             // Toit : on le traverse par dessous, on marche dessus
             const t = this.plateformes.create(x, y, "toit").setDepth(-0.5);
+            this.tuilesMaison.push({ col, rang, sprite: t, toit: true });
             t.body.checkCollision.down = false;
             t.body.checkCollision.left = false;
             t.body.checkCollision.right = false;
@@ -1734,6 +2367,7 @@ class Jeu extends Phaser.Scene {
           case "d": {
             const cle = car === "f" ? "fenetre-off" : car === "d" ? "porte" : "mur";
             const m = this.add.image(x, y, cle).setDepth(-1.5);
+            this.tuilesMaison.push({ col, rang, sprite: m });
             if (car === "f") this.fenetresMaisons.push({ col, rang, sprite: m });
             break;
           }
@@ -1741,6 +2375,7 @@ class Jeu extends Phaser.Scene {
           case "k": {
             // Mur de la maison secrète : il passe DEVANT le héros
             const m = this.add.image(x, y, (col + rang) % 3 === 0 ? "fenetre-off" : "mur").setDepth(25);
+            this.tuilesMaison.push({ col, rang, sprite: m });
             this.facadesAvant.push(m);
             if (car === "k") {
               const k = this.cadeaux.create(x, y, "cadeau").setDepth(10);
@@ -1779,6 +2414,13 @@ class Jeu extends Phaser.Scene {
             f.body.checkCollision.down = false;
             f.body.checkCollision.left = false;
             f.body.checkCollision.right = false;
+            break;
+          }
+          case "Z": {
+            // Trésor du coffre de glace : petit coffre doré qui brille
+            const t = this.tresors.create(x, y + 6, "cadeau").setTint(0xffd98a).setScale(1.15);
+            this.contour(t, 0xffc46b, 2);
+            this.tweens.add({ targets: t, angle: { from: -6, to: 6 }, duration: 700, yoyo: true, repeat: -1, ease: "Sine.inOut" });
             break;
           }
           case "K": {
@@ -1841,8 +2483,7 @@ class Jeu extends Phaser.Scene {
             while (rangSol < this.carte.length && !"#~".includes(this.carte[rangSol][col - 1] || " ")) rangSol++;
             if (rangSol >= this.carte.length) rangSol = rang + 1;
             const solRue = rangSol * CASE;
-            const echelle = Math.max(1, (solRue - (c.y + 64) + 90) / 256);
-            const m = this.add.sprite(x - 60 * echelle, solRue, "maison", 0).setOrigin(0.5, 1).setDepth(-5).setScale(echelle);
+            const m = this.poserMaison(x, c.y, solRue, col);
             c.setData("maison", m);
             const f = texte(this, x, c.body.top - 50, "↓", 44, OR).setOrigin(0.5).setDepth(16);
             this.tweens.add({ targets: f, y: f.y - 14, duration: 500, yoyo: true, repeat: -1, ease: "Sine.inOut" });
@@ -1857,6 +2498,67 @@ class Jeu extends Phaser.Scene {
             t.body.checkCollision.right = false;
             t.setData("departX", x).setVelocityX(150);
             this.contour(t, 0xffe2a0, 1.4);
+            break;
+          }
+          case "J": {
+            creerTextureFusee(this);
+            const t = this.fusees.create(x, y - 2, "traineau-fusee", 0);
+            const L = t.width;
+            const peint = t.texture.frameTotal > 2;
+            if (peint) t.body.setSize(150, 16).setOffset(L - 166, 50);
+            else t.body.setSize(116, 16).setOffset(L - 124, 66);
+            t.setData("peint", peint);
+            t.body.checkCollision.down = false;
+            t.body.checkCollision.left = false;
+            t.body.checkCollision.right = false;
+            // Altitude du vol : assez haut pour passer au-dessus de tout ce qu'il y a sur le trajet
+            let plusHaut = Infinity;
+            for (let cc = col + 1; cc <= col + 11; cc++) {
+              for (let r = 0; r < rang; r++) {
+                const ch = (this.carte[r] || "")[cc] || " ";
+                if ("#=^G-|fd!k~".includes(ch)) plusHaut = Math.min(plusHaut, r * CASE);
+                if (ch === "C") plusHaut = Math.min(plusHaut, r * CASE - 52);
+              }
+            }
+            const montee = Phaser.Math.Clamp(Math.ceil((y - (plusHaut - 26)) / CASE), 4, 6);
+            t.setData({ x0: x, y0: y, etat: "attente", t0: 0, montee });
+            this.contour(t, 0xffb060, 1.4);
+            // Flamme du réacteur : une vers l'arrière (aller), une vers l'avant (retour)
+            const flamme = (sens) =>
+              this.add.particles(0, 0, "etincelle", {
+                follow: t,
+                followOffset: t.getData("peint")
+                  ? { x: sens > 0 ? -L / 2 + 84 : L / 2 - 6, y: sens > 0 ? -18 : 6 }
+                  : { x: (-sens * L) / 2 + sens * 6, y: sens > 0 ? 25 : 32 },
+                speedX: { min: -sens * 260, max: -sens * 120 },
+                speedY: { min: -30, max: 30 },
+                scale: { start: 1.6, end: 0 },
+                alpha: { start: 1, end: 0 },
+                tint: [0xfff0a0, 0xffb040, 0xff6020],
+                lifespan: 380,
+                frequency: 18,
+                blendMode: "ADD",
+                emitting: false,
+              }).setDepth(t.depth - 0.1);
+            t.setData({ flamme: flamme(1), flammeRetour: flamme(-1) });
+            // Petit panneau pour dire qu'on peut monter dessus
+            const f = texte(this, x, y - 70, "↓", 36, OR).setOrigin(0.5).setDepth(16);
+            this.tweens.add({ targets: f, y: f.y - 12, duration: 500, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+            t.setData("fleche", f);
+            break;
+          }
+          case "Y": {
+            // Jetpack à ramasser
+            // Bien visible : grand, au-dessus de tout le décor, avec un halo doré et son nom
+            const jp = this.jetpacks.create(x, y - 20, "jetpack").setScale(2).setDepth(47);
+            jp.refreshBody();
+            const h = this.add.image(x, y - 20, "lueur").setBlendMode(Phaser.BlendModes.ADD).setScale(0.8).setAlpha(0.85).setTint(0xffd27a).setDepth(46.5);
+            const nom = texte(this, x, y - 90, "JETPACK", 22, OR, POLICE_TITRE).setOrigin(0.5).setDepth(47);
+            jp.setData("halo", h);
+            jp.setData("nom", nom);
+            this.tweens.add({ targets: [jp, h, nom], y: "-=12", duration: 700, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+            this.tweens.add({ targets: h, scale: 1.1, duration: 600, yoyo: true, repeat: -1 });
+            this.contour(jp, 0xffd27a, 1.2);
             break;
           }
           case "I":
@@ -1890,11 +2592,44 @@ class Jeu extends Phaser.Scene {
     this.creerLanternes();
     this.creerSolVivant();
     this.creerMaisons();
+    // Fond sombre dans les terriers de glace : une petite grotte cachée sous le sol
+    this.carte.forEach((ligne, r) => {
+      let k = ligne.indexOf("#GGGG#");
+      while (k >= 0) {
+        const x = (k + 1) * CASE, y = (r + 1) * CASE;
+        if (this.textures.exists("terrier-fond")) this.add.image(x, y, "terrier-fond").setOrigin(0).setDisplaySize(4 * CASE, CASE).setDepth(-0.95);
+        else this.add.rectangle(x, y, 4 * CASE, CASE, 0x150f24, 0.96).setOrigin(0).setDepth(-0.95);
+        if (this.textures.exists("cristal")) {
+          [[0.2, 1, -10, 0.6], [3.8, 1, 12, 0.55], [2.6, 0, 180, 0.4]].forEach(([dx, dy, a, sc]) => {
+            this.add.image(x + dx * CASE, y + dy * CASE, "cristal").setOrigin(0.5, 1).setAngle(a).setScale(sc).setTint(0x9fd8ff).setDepth(-0.8);
+          });
+        }
+        const lueurC = this.add.image(x + 2 * CASE, y + CASE / 2, "lueur").setTint(0x8fd0ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.15).setScale(1.6, 0.8).setDepth(-0.85);
+        this.tweens.add({ targets: lueurC, alpha: 0.32, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+        // Le couvercle du terrier se brise d'un coup : on ressort facilement
+        const id = r + "-" + k;
+        this.blocs.getChildren().forEach((b) => {
+          if (Math.abs(b.y - (r * CASE + CASE / 2)) < 4 && b.x > x && b.x < x + 4 * CASE) b.setData("couvercle", id);
+        });
+        // Plancher renforcé (invisible) : le terrier est sur la dernière rangée de la carte
+        for (let cc = 0; cc < 4; cc++) this.sol.create(x + cc * CASE + CASE / 2, (r + 3) * CASE + CASE / 2, "plateforme").setVisible(false).setDisplaySize(CASE, CASE).refreshBody();
+        k = ligne.indexOf("#GGGG#", k + 1);
+      }
+    });
     this.creerGlacons();
     const couleurs = { robot: 0xc9a4ff, lutin: 0xff5a8a, corbeau: 0xff7a3c, bonhomme: 0x8ee8ff };
     this.ennemis.children.each((e) => this.contour(e, couleurs[e.getData("type")], 1.8));
     this.totalEclats = this.eclatsGroupe.getLength();
     this.totalMaisons = this.cheminees.getLength();
+    // Chaque maison demande un nombre d'éclats (assez peu pour qu'il en reste toujours en trop)
+    const besoin = Phaser.Math.Clamp(Math.round((this.totalEclats / Math.max(1, this.totalMaisons)) * 0.45), 3, 12);
+    this.cheminees.getChildren().forEach((c, i) => {
+      const n = Phaser.Math.Clamp(besoin + (i % 3) - 1, 3, 12);
+      c.setData("besoin", n);
+      const icone = this.add.image(c.x - 22, c.body.top - 100, "piece", 0).setScale(0.7).setDepth(16);
+      const t = texte(this, c.x + 4, c.body.top - 100, String(n), 30, OR, POLICE_TITRE).setOrigin(0, 0.5).setDepth(16);
+      c.setData("etiquette", [icone, t]);
+    });
     this.totalCadeaux = this.cadeaux.getLength();
     this.cadeauxTrouves = 0;
     this.checkpoint = { ...this.depart };
@@ -1902,6 +2637,9 @@ class Jeu extends Phaser.Scene {
 
   // ---------- Héros ----------
   creerJoueur() {
+    // Halo de la Lumière que le héros transporte : il grandit avec les éclats ramassés
+    this.lumierePortee = 0;
+    this.aura = this.add.image(0, 0, "lueur").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc860).setDepth(19.5).setAlpha(0);
     this.joueur = this.physics.add.sprite(this.depart.x, this.depart.y, "joueur", 0).setDepth(20);
     this.joueur.body.setSize(28, 48).setOffset(14, 7);
     this.contour(this.joueur, 0xfff2d8, 1.2);
@@ -1925,14 +2663,22 @@ class Jeu extends Phaser.Scene {
         this.tempsTraineau = this.time.now;
       }
     });
+    p.collider(j, this.fusees, (joueur, t) => {
+      if (joueur.body.touching.down) {
+        this.traineauSous = t;
+        this.tempsTraineau = this.time.now;
+      }
+    });
     p.collider(j, this.banquises);
     p.collider(this.ennemis, this.banquises);
     p.collider(j, this.glaces, () => {
       if (j.body.blocked.down) this.surGlace = true;
     });
+    p.overlap(j, this.tresors, this.trouverTresor, null, this);
     p.collider(j, this.blocs, null, this.casserBloc, this);
     p.collider(j, this.fragiles, (joueur, f) => this.ecrouler(f));
     p.overlap(j, this.cadeaux, this.trouverCadeau, null, this);
+    p.overlap(j, this.jetpacks, (joueur, jp) => this.prendreJetpack(jp));
     p.collider(j, this.cheminees, this.toucherCheminee, null, this);
 
     solides.forEach((s) => p.collider(this.ennemis, s));
@@ -1996,7 +2742,7 @@ class Jeu extends Phaser.Scene {
     this.texteMaisons = hud(texte(this, 468, 42, "", 30).setOrigin(0, 0.5));
     hud(this.add.image(1150, 40, "cadeau").setScale(0.8));
     this.texteCadeaux = hud(texte(this, 1176, 42, "", 30).setOrigin(0, 0.5));
-    hud(texte(this, L_ECRAN / 2, 42, `Niveau ${this.numero + 1} · ${this.def.nom}`, 28, OR, POLICE_TITRE).setOrigin(0.5));
+    hud(texte(this, L_ECRAN / 2, 42, this.secret ? `Niveau secret · ${this.def.nom}` : `Niveau ${this.numero + 1} · ${this.def.nom}`, 28, OR, POLICE_TITRE).setOrigin(0.5));
     this.texteScore = hud(texte(this, L_ECRAN - 32, 42, "", 30).setOrigin(1, 0.5));
     const rappel = texteTouches(this, 0, H_ECRAN - 30, "[Échap] pause   [M] musique", 16, "#B8B0D0").setAlpha(0.75);
     rappel.x = L_ECRAN - 20 - rappel.largeur / 2;
@@ -2014,7 +2760,7 @@ class Jeu extends Phaser.Scene {
   }
 
   afficherTitreNiveau() {
-    const grand = texte(this, L_ECRAN / 2, 330, `Niveau ${this.numero + 1}`, 44, CREME, POLICE_TITRE).setOrigin(0.5);
+    const grand = texte(this, L_ECRAN / 2, 330, this.secret ? "Passage secret" : `Niveau ${this.numero + 1}`, 44, CREME, POLICE_TITRE).setOrigin(0.5);
     const nom = texte(this, L_ECRAN / 2, 410, this.def.nom, 84, OR, POLICE_TITRE).setOrigin(0.5);
     const sous = texte(this, L_ECRAN / 2, 490, this.def.sousTitre, 32).setOrigin(0.5);
     // Bandeau sombre derrière le titre, pour qu'il se lise sur n'importe quel décor
@@ -2072,6 +2818,7 @@ class Jeu extends Phaser.Scene {
     this.fxOr.explode(10, eclat.x, eclat.y);
     eclat.destroy();
     this.eclats++;
+    this.lumierePortee = (this.lumierePortee || 0) + 1;
     this.score += 10;
     sons.jouer("eclat");
     this.majInterface();
@@ -2149,6 +2896,18 @@ class Jeu extends Phaser.Scene {
     });
   }
 
+  trouverTresor(joueur, t) {
+    if (!t.active) return;
+    this.fxOr.explode(40, t.x, t.y);
+    t.destroy();
+    this.vies = Math.min(this.vies + 1, 5);
+    this.score += 300;
+    sons.jouer("victoire");
+    this.cameras.main.flash(200, 255, 210, 140);
+    this.bulle(t.x, t.y - 60, "Trésor du coffre !\nUn bonnet en plus", 32);
+    this.majInterface();
+  }
+
   trouverCadeau(joueur, cadeau) {
     this.fxOr.explode(30, cadeau.x, cadeau.y);
     cadeau.destroy();
@@ -2160,7 +2919,7 @@ class Jeu extends Phaser.Scene {
       this.vies = Math.min(this.vies + 1, 5);
       this.registry.set(`cadeaux-niveau-${this.numero}`, true);
       sons.jouer("victoire");
-      this.bulle(cadeau.x, cadeau.y - 40, "Tous les cadeaux !\nUn bonnet en plus", 32);
+      this.bulle(cadeau.x, cadeau.y - 40, this.secret || this.registry.get("secret-vu") ? "Tous les cadeaux !\nUn bonnet en plus" : "Tous les cadeaux ! Un bonnet en plus\net un passage secret à la fin du niveau !", 32);
     } else {
       this.bulle(cadeau.x, cadeau.y - 40, `Cadeau caché ! ${this.cadeauxTrouves} / ${this.totalCadeaux}`, 30);
     }
@@ -2173,7 +2932,18 @@ class Jeu extends Phaser.Scene {
       this.fxGlace.explode(18, bloc.x, bloc.y);
       const eclats = this.add.image(bloc.x, bloc.y, "bloc", 2).setDepth(25);
       this.tweens.add({ targets: eclats, scale: 1.6, alpha: 0, duration: 350, onComplete: () => eclats.destroy() });
+      const couvercle = bloc.getData("couvercle");
       bloc.destroy();
+      if (couvercle) {
+        this.blocs.getChildren().filter((b) => b.getData("couvercle") === couvercle).forEach((b, i) => {
+          b.setData("couvercle", null);
+          this.time.delayedCall(80 + i * 70, () => {
+            if (!b.active) return;
+            this.fxGlace.explode(12, b.x, b.y);
+            b.destroy();
+          });
+        });
+      }
       sons.jouer("casse");
       this.cameras.main.shake(90, 0.004);
       this.score += 5;
@@ -2188,15 +2958,58 @@ class Jeu extends Phaser.Scene {
     if (cheminee.getData("livree")) return;
     const dessus = joueur.body.bottom <= cheminee.body.top + 8;
     const bas = this.fleches.down.isDown || this.lettres.s.isDown;
-    if (dessus && (this.pique || bas)) this.livrer(cheminee);
+    if (!dessus || !(this.pique || bas)) return;
+    const besoin = cheminee.getData("besoin") || 0;
+    if (this.lumierePortee < besoin) {
+      // Pas assez de Lumière : on le dit clairement, avec le calcul
+      if (this.time.now - (this.dernierRefus || 0) > 1500) {
+        this.dernierRefus = this.time.now;
+        sons.jouer("aie");
+        this.bulle(cheminee.x, cheminee.body.top - 150, `Il faut ${besoin} éclats. Tu en as ${this.lumierePortee} : il en manque ${besoin - this.lumierePortee} !`, 28, "#FFB0B0");
+      }
+      return;
+    }
+    this.livrer(cheminee);
   }
 
   livrer(cheminee) {
     cheminee.setData("livree", true);
+    // La Lumière portée par le héros coule dans la cheminée
+    const n = Phaser.Math.Clamp(this.lumierePortee || 0, 6, 24);
+    const haut = cheminee.body.top;
+    for (let i = 0; i < n; i++) {
+      const e = this.add.image(this.joueur.x + Phaser.Math.Between(-20, 20), this.joueur.y + Phaser.Math.Between(-30, 10), "piece", 0).setDepth(30).setScale(0.8);
+      this.tweens.add({
+        targets: e, x: cheminee.x, y: haut, scale: 0.3, duration: 450, delay: i * 35, ease: "Quad.in",
+        onComplete: () => { e.destroy(); this.fxOr.explode(3, cheminee.x, haut); },
+      });
+    }
+    const besoin = cheminee.getData("besoin") || 0;
+    const avant = this.lumierePortee || 0;
+    this.lumierePortee = Math.max(0, avant - besoin);
+    this.bulle(cheminee.x, haut - 110, besoin ? `${besoin} éclats rendus à la maison ! (${avant} - ${besoin} = ${this.lumierePortee})` : "La Lumière rentre dans la maison !", 30);
+    (cheminee.getData("etiquette") || []).forEach((o) => this.tweens.add({ targets: o, alpha: 0, y: o.y - 40, duration: 500, onComplete: () => o.destroy() }));
+    // Bonus de hauteur : plus le saut piqué part de haut, plus ça rapporte
+    if (this.pique && this.yPique !== undefined) {
+      const hauteur = Math.floor((haut - this.yPique) / CASE);
+      if (hauteur >= 3) {
+        const bonusHaut = hauteur * 25;
+        this.score += bonusHaut;
+        this.time.delayedCall(700, () => this.bulle(cheminee.x, haut - 60, `Saut piqué de très haut ! +${bonusHaut}`, 28, "#FFE7A0"));
+      }
+    }
+    // (enfant à la fenêtre retiré : la fenêtre ajoutée ne collait pas aux maisons peintes)
+    // Colonne de lumière qui sort de la cheminée
+    const colonne = this.add.rectangle(cheminee.x, haut, 40, 10, 0xffd27a, 0.8).setOrigin(0.5, 1).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: colonne, scaleY: 70, alpha: 0, duration: 1300, delay: 450, ease: "Sine.out", onComplete: () => colonne.destroy() });
+    this.allumerLanternes(cheminee);
     cheminee.getData("fleche").destroy();
     cheminee.play("cheminee-allume");
     const maison = cheminee.getData("maison");
-    if (maison.fenetres) {
+    if (maison.peinte) maison.peinte.setFrame(1).setTint(0xffffff);
+    if (maison.peinte) {
+      // rien de plus : l'image allumée a ses propres fenêtres
+    } else if (maison.fenetres) {
       // Maison construite : toutes ses fenêtres s'allument, avec un halo chaud
       maison.fenetres.forEach((f, i) => {
         this.time.delayedCall(150 * i, () => {
@@ -2207,6 +3020,14 @@ class Jeu extends Phaser.Scene {
       });
     } else {
       maison.setFrame(1).setTint(0xffffff);
+      const g = maison.getData && maison.getData("guirlande");
+      if (g) {
+        this.time.delayedCall(500, () => {
+          g.setFrame(1);
+          const h = this.add.image(g.x, g.y + 10, "lueur").setBlendMode(Phaser.BlendModes.ADD).setDepth(-4.95).setTint(0xffc060).setAlpha(0.5).setScale(0.1);
+          this.tweens.add({ targets: h, scaleX: g.displayWidth / 160, scaleY: 0.5, duration: 600 });
+        });
+      }
     }
     const lueurMaison = this.add.image(maison.x, maison.y - 90, "lueur").setBlendMode(Phaser.BlendModes.ADD).setDepth(-6).setScale(0.2).setAlpha(0.8);
     this.tweens.add({ targets: lueurMaison, scale: 1.6, duration: 900, ease: "Sine.out" });
@@ -2235,8 +3056,27 @@ class Jeu extends Phaser.Scene {
 
     this.maisons++;
     this.score += 100;
+    // Première maison du niveau : on descend par la cheminée, chez l'enfant (mini-jeu de partage)
+    if (!this.secret && !this.miniJeuFait) {
+      this.miniJeuFait = true;
+      // On annonce clairement ce qui se passe : les enfants invitent le héros, la caméra plonge dans la cheminée
+      this.time.delayedCall(1300, () => {
+        if (this.finie) return;
+        this.bulle(cheminee.x, cheminee.body.top - 120, "Les enfants t'invitent à entrer !", 34, OR);
+        this.joueur.body.enable = false;
+        this.joueur.setVisible(false);
+        const cam = this.cameras.main;
+        cam.stopFollow();
+        cam.pan(cheminee.x, cheminee.y, 700, "Sine.easeInOut");
+        cam.zoomTo(2.2, 1300, "Sine.easeIn");
+        this.time.delayedCall(900, () => cam.fadeOut(500, 0, 0, 0));
+        this.time.delayedCall(1450, () => {
+          this.scene.pause();
+          this.scene.launch("maison", { niveau: this.numero });
+        });
+      });
+    }
     this.checkpoint = { x: cheminee.x, y: cheminee.body.top - 50 };
-    this.bulle(cheminee.x, cheminee.body.top - 60, "Une maison rallumée !", 32);
     this.majInterface();
     this.rechaufferVillage(this.maisons / this.totalMaisons);
   }
@@ -2264,6 +3104,104 @@ class Jeu extends Phaser.Scene {
     sons.jouer("lancer");
   }
 
+  // Touché : quelques éclats s'échappent, on peut les rattraper
+  lacherLumiere() {
+    const k = Math.min(5, this.lumierePortee || 0);
+    if (!k) return;
+    this.lumierePortee -= k;
+    if (!this.eclatsPerdus || !this.eclatsPerdus.scene) {
+      this.eclatsPerdus = this.physics.add.group({ allowGravity: false });
+      this.physics.add.overlap(this.joueur, this.eclatsPerdus, (j, e) => {
+        if (!e.getData("pret")) return;
+        e.destroy();
+        this.lumierePortee++;
+        sons.jouer("eclat");
+      });
+    }
+    for (let i = 0; i < k; i++) {
+      const a = -Math.PI / 2 + (i - (k - 1) / 2) * 0.45;
+      const e = this.eclatsPerdus.create(this.joueur.x, this.joueur.y - 30, "piece", 0).setDepth(18);
+      e.setVelocity(Math.cos(a) * 260, Math.sin(a) * 260);
+      e.setDrag(300, 300);
+      this.time.delayedCall(500, () => e.active && e.setData("pret", true));
+      this.tweens.add({ targets: e, alpha: 0.3, duration: 150, yoyo: true, repeat: -1, delay: 4000 });
+      this.time.delayedCall(6000, () => e.active && e.destroy());
+    }
+    this.bulle(this.joueur.x, this.joueur.y - 90, `-${k} éclats ! Rattrape-les !`, 26, "#FFB0B0");
+  }
+
+  // Les enfants apparaissent aux fenêtres de la maison rallumée et font coucou
+  // Maison peinte derrière une cheminée : on choisit un modèle selon la hauteur à atteindre,
+  // on aligne sa cheminée peinte derrière la vraie, et ses balcons deviennent des plateformes.
+  poserMaison(x, yCheminee, solRue, col) {
+    // Chaque cheminée a son modèle : chaumière, maison à balcons, tour, maison sur pilotis, rangée
+    const modeles = ["maison-d1", "maison-d2", "maison-d4", "maison-d3", "maison-d5"];
+    this.nMaisons = (this.nMaisons || 0) + 1;
+    const choix = modeles[(this.nMaisons + this.numero) % modeles.length];
+    if (!this.textures.exists(choix)) {
+      return this.add.sprite(x - 60, solRue, "maison", 0).setOrigin(0.5, 1).setDepth(-5);
+    }
+    const d = MAISONS[choix];
+    const W = this.textures.get(choix).get(0).width;
+    const Hc = this.textures.get(choix).get(0).height;
+    const H = solRue - (yCheminee - 40);
+    let e = H / (d.sol - d.haut);
+    let px = x;
+    if (e < d.echelle) {
+      // Cheminée posée au sol : la maison se tient juste à côté, à sa vraie taille
+      e = d.echelle;
+      px = x - 40 - (W - d.cx) * e;
+      // La maison doit toucher le sol sous TOUTE sa largeur (sinon elle flotte) :
+      // on la pose sur le sol le plus bas trouvé sous elle (les trous sans fond sont ignorés)
+      const gauche = Math.floor((px - d.cx * e) / CASE), droite = Math.floor((px - d.cx * e + W * e) / CASE);
+      let plusBas = solRue;
+      for (let c = Math.max(0, gauche + 1); c <= droite - 1; c++) {
+        let r = 0;
+        while (r < this.carte.length && !"#~".includes(this.carte[r][c] || " ")) r++;
+        if (r < this.carte.length) plusBas = Math.max(plusBas, r * CASE);
+      }
+      solRue = plusBas;
+    }
+    e = Math.min(e, 1.5);
+    const m = this.add.sprite(px, solRue + 6, choix, 0).setOrigin(d.cx / W, d.sol / Hc).setDepth(-5).setScale(e).setTint(0xa8a4c4);
+    // Guirlande accrochée à la façade : elle s'allume avec la maison
+    if (this.textures.exists("guirlande")) {
+      const largeur = Math.min(W * e * 0.7, 360);
+      const g = this.add.image(m.x - d.cx * e + (W * e) / 2, m.y - (d.sol - d.haut) * e * 0.42, "guirlande", 0)
+        .setDepth(-4.9).setScale(largeur / 640);
+      m.setData("guirlande", g);
+    }
+    // Rebords, balcons, perrons : on peut monter dessus (par en dessous, on passe à travers)
+    (d.rebords || []).forEach(([x1, x2, y]) => {
+      const bx = m.x + (x1 + x2) / 2 * e - d.cx * e;
+      const py = m.y + (y - d.sol) * e;
+      const ch = (this.carte[Math.floor(py / CASE)] || "")[Math.floor(bx / CASE)] || " ";
+      if (ch !== " ") return;
+      const p = this.plateformes.create(bx, py + 6, "plateforme").setVisible(false);
+      p.setDisplaySize((x2 - x1) * e, 12).refreshBody();
+      p.body.checkCollision.down = false;
+      p.body.checkCollision.left = false;
+      p.body.checkCollision.right = false;
+    });
+    return m;
+  }
+
+  // Un enfant apparaît à une fenêtre de la maison rallumée et fait coucou (image Gemini)
+  enfantsAuxFenetres(maison) {
+    const m = maison && (maison.peinte || (maison.getBounds ? maison : null));
+    if (!m || !this.textures.exists("fenetre-enfant")) return;
+    if (!this.anims.exists("coucou")) {
+      this.anims.create({ key: "coucou", frames: this.anims.generateFrameNumbers("fenetre-enfant", { frames: [1, 2, 1, 2] }), frameRate: 3, repeat: -1 });
+    }
+    const r = m.getBounds();
+    const x = r.centerX + (r.width * 0.12) * (Math.random() < 0.5 ? -1 : 1);
+    const y = r.bottom - r.height * 0.3;
+    const f = this.add.sprite(x, y, "fenetre-enfant", 0).setDepth(m.depth + 0.2).setScale(0.1).setAlpha(0);
+    const halo = this.add.image(x, y, "lueur").setBlendMode(Phaser.BlendModes.ADD).setDepth(m.depth + 0.1).setTint(0xffc060).setAlpha(0).setScale(0.7);
+    this.tweens.add({ targets: f, scale: 0.72, alpha: 1, duration: 450, delay: 900, ease: "Back.out", onComplete: () => this.time.delayedCall(600, () => f.play("coucou")) });
+    this.tweens.add({ targets: halo, alpha: 0.45, duration: 600, delay: 900 });
+  }
+
   perdreVie(chute = false) {
     if (this.finie || (this.invincible && !chute)) return;
     this.vies--;
@@ -2281,6 +3219,7 @@ class Jeu extends Phaser.Scene {
     } else {
       const sens = this.joueur.flipX ? 1 : -1;
       this.joueur.setVelocity(sens * 350, -550);
+      this.lacherLumiere();
     }
     this.invincible = true;
     this.joueur.setTint(0xff8080);
@@ -2329,12 +3268,40 @@ class Jeu extends Phaser.Scene {
     sons.jouer("victoire");
     this.rechaufferVillage(1);
 
+    // Animation de victoire : la caméra s'approche, le héros saute de joie,
+    // l'étoile du sapin brille, une onde de Lumière et des feux d'artifice dorés partent du sapin
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    cam.pan(sapin.x - 60, sapin.y - 40, 900, "Sine.easeInOut");
+    cam.zoomTo(1.35, 900, "Sine.easeInOut");
+    this.tweens.add({ targets: joueur, y: joueur.y - 70, duration: 260, yoyo: true, repeat: 2, delay: 500, ease: "Quad.out" });
+    const etoile = this.add.image(sapin.x, sapin.y - 120, "lueur").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffe8a0).setDepth(6).setScale(0.05);
+    this.tweens.add({ targets: etoile, scale: 0.9, duration: 600, delay: 600, ease: "Back.out", onComplete: () => this.tweens.add({ targets: etoile, scale: 0.6, duration: 400, yoyo: true, repeat: -1 }) });
+    const onde = this.add.circle(sapin.x, sapin.y - 40, 40).setStrokeStyle(10, 0xffd27a, 0.9).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: onde, scale: 30, alpha: 0, duration: 1600, delay: 700, ease: "Sine.out", onComplete: () => onde.destroy() });
+    [900, 1300, 1700, 2100].forEach((t, i) => this.time.delayedCall(t, () => {
+      const fx = sapin.x + (i % 2 ? 1 : -1) * (80 + i * 30);
+      const fy = sapin.y - 260 - i * 30;
+      this.fxOr.explode(35, fx, fy);
+      const eclat = this.add.image(fx, fy, "lueur").setBlendMode(Phaser.BlendModes.ADD).setDepth(6).setTint(i % 2 ? 0xffb060 : 0xfff0c0).setScale(0.1);
+      this.tweens.add({ targets: eclat, scale: 1.2, alpha: 0, duration: 700, onComplete: () => eclat.destroy() });
+      sons.jouer("eclat");
+    }));
+    const bravo = texte(this, sapin.x, sapin.y - 330, "Givrebourg brille !", 54, OR, POLICE_TITRE).setOrigin(0.5).setDepth(7).setAlpha(0).setScale(0.6);
+    this.tweens.add({ targets: bravo, alpha: 1, scale: 1, duration: 600, delay: 1100, ease: "Back.out" });
+    this.time.delayedCall(2700, () => {
+      cam.zoomTo(1, 500, "Sine.easeInOut");
+      this.tweens.add({ targets: bravo, alpha: 0, duration: 400 });
+    });
+
     const bonus = this.maisons * 50;
     this.score += bonus;
     this.majInterface();
 
-    this.time.delayedCall(1400, () => {
+    this.time.delayedCall(3300, () => {
       const dernier = this.numero + 1 >= NIVEAUX.length;
+      // Tous les cadeaux trouvés : un passage secret s'ouvre (une fois par partie)
+      const versSecret = !this.secret && this.cadeauxTrouves >= this.totalCadeaux && this.totalCadeaux > 0 && !this.registry.get("secret-vu");
       const lignes = [
         `Maisons rallumées : ${this.maisons} / ${this.totalMaisons}`,
         `Éclats de Lumière : ${this.eclats} / ${this.totalEclats}`,
@@ -2346,13 +3313,16 @@ class Jeu extends Phaser.Scene {
         this.add.rectangle(L_ECRAN / 2, H_ECRAN / 2, 900, 520, 0x140f22, 0.92).setStrokeStyle(3, 0xf5c46b),
         texte(this, L_ECRAN / 2, 260, "Niveau terminé !", 72, OR, POLICE_TITRE).setOrigin(0.5),
         texte(this, L_ECRAN / 2, 450, lignes.join("\n"), 34).setOrigin(0.5).setLineSpacing(10),
-        texte(this, L_ECRAN / 2, 640, dernier ? "Espace pour continuer" : "Espace : niveau suivant", 30, OR).setOrigin(0.5),
+        texte(this, L_ECRAN / 2, 640, versSecret ? "Tous les cadeaux ! Espace : entrer dans le PASSAGE SECRET" : dernier ? "Espace pour continuer" : "Espace : niveau suivant", 30, OR).setOrigin(0.5),
       ];
       objets.forEach((o) => o.setScrollFactor(0).setDepth(200));
       this.input.keyboard.once("keydown-SPACE", () => {
         this.cameras.main.fadeOut(500, 0, 0, 0);
         this.cameras.main.once("camerafadeoutcomplete", () => {
-          if (dernier) this.scene.start("boss", { score: this.score, vies: this.vies });
+          if (versSecret) {
+            this.registry.set("secret-vu", true);
+            this.scene.start("jeu", { niveau: this.numero, secret: true, vies: this.vies, score: this.score });
+          } else if (dernier) this.scene.start("boss", { score: this.score, vies: this.vies });
           else this.scene.start("jeu", { niveau: this.numero + 1, vies: this.vies, score: this.score });
         });
       });
@@ -2462,6 +3432,9 @@ class Jeu extends Phaser.Scene {
       else if (t.x < t.getData("departX")) t.setVelocityX(150);
     });
 
+    this.fusees.children.each((t) => this.majFusee(t));
+    this.majChouettes();
+
     this.boules.children.each((b) => {
       if (b.y > this.hauteur + 200) b.destroy();
     });
@@ -2469,14 +3442,21 @@ class Jeu extends Phaser.Scene {
 
   // ---------- Boucle de jeu ----------
   update(temps) {
+    this.majPanoramas();
     // Parallaxe : plus c'est loin, moins ça bouge
     const camX = this.cameras.main.scrollX;
     this.lointaine.tilePositionX = camX * 0.25;
     this.proche.tilePositionX = camX * 0.5;
     if (this.fond) this.fond.tilePositionX = camX * 0.15;
     if (this.milieu) this.milieu.tilePositionX = (camX * this.milieu.getData("vitesse")) / this.milieu.tileScaleX;
+    if (this.proche2) this.proche2.tilePositionX = (camX * this.proche2.getData("vitesse")) / this.proche2.tileScaleX;
+    if (this.loin) this.loin.tilePositionX = (camX * this.loin.getData("vitesse")) / this.loin.tileScaleX;
     if (this.eaux) this.eaux.forEach((e) => (e.tilePositionX += 0.4));
     this.devant.tilePositionX = camX * 1.25;
+    if (this.devantHaut) {
+      this.devantHaut.tilePositionX = (camX * 1.25) / 0.8;
+      this.devantBas.tilePositionX = (camX * 1.35) / 0.8;
+    }
 
     if (this.finie || this.enPause) return;
 
@@ -2502,7 +3482,8 @@ class Jeu extends Phaser.Scene {
       sons.jouer("atterrissage");
       this.cameras.main.shake(110, 0.006);
       this.impact(j.x, corps.bottom);
-      this.tweens.add({ targets: j, scaleY: 0.75, scaleX: 1.2, duration: 80, yoyo: true });
+      // (pas d'écrasement vertical : changer la hauteur du corps le faisait passer à travers le sol)
+      this.tweens.add({ targets: j, scaleX: 1.15, duration: 80, yoyo: true });
     }
 
     // Courir (sur la glace, on accélère et on freine lentement)
@@ -2514,7 +3495,7 @@ class Jeu extends Phaser.Scene {
     } else {
       j.setVelocityX(cible);
     }
-    if (this.rafale && !this.pique && !this.surGlace && !this.aLAbri()) j.setVelocityX(corps.velocity.x + this.rafale * (auSol ? 0.45 : 1));
+    if (this.rafale && !this.pique && !this.surGlace && !this.aLAbri() && !(this.traineauSous && this.time.now - this.tempsTraineau < 120)) j.setVelocityX(corps.velocity.x + this.rafale * (auSol ? 0.45 : 1));
     // Élan du traîneau : debout dessus on avance avec lui, et on garde son élan en sautant
     const surTraineau = this.traineauSous && this.time.now - this.tempsTraineau < 120;
     if (surTraineau) this.elan = this.traineauSous.body.velocity.x;
@@ -2537,9 +3518,25 @@ class Jeu extends Phaser.Scene {
     if (this.sautEnCours && !toucheSaut && corps.velocity.y < SAUT_COURT) j.setVelocityY(SAUT_COURT);
     if (corps.velocity.y >= 0) this.sautEnCours = false;
 
+    // Jetpack : rester appuyé sur Saut pour voler (quelques secondes)
+    this.majJetpack(toucheSaut, auSol);
+    if (this.aura) {
+      const p = Math.min(this.lumierePortee, 25);
+      this.aura.setPosition(j.x, j.y).setScale(0.15 + p * 0.022).setAlpha(p ? 0.25 + p * 0.012 + Math.sin(temps / 250) * 0.05 : 0);
+    }
+    // Le nombre au-dessus des cheminées passe au vert quand on porte assez de Lumière
+    if (temps - (this.dernierMajEtiquettes || 0) > 200) {
+      this.dernierMajEtiquettes = temps;
+      this.cheminees.getChildren().forEach((c) => {
+        const et = c.getData("etiquette");
+        if (et && et[1].active) et[1].setColor(this.lumierePortee >= c.getData("besoin") ? "#9BE58A" : OR);
+      });
+    }
+
     // Saut piqué
     if (appuiBas && !auSol && !this.pique) {
       this.pique = true;
+      this.yPique = j.y;
       this.sautEnCours = false;
       j.setVelocity(0, PIQUE);
       sons.jouer("pique");
@@ -2668,6 +3665,339 @@ function creerTexturesBoss(scene) {
   o.refresh();
 }
 
+// =====================================================================
+//  MINI-JEU DANS LA MAISON : partager la bûche en parts égales (fractions)
+// =====================================================================
+class Maison extends Phaser.Scene {
+  constructor() {
+    super("maison");
+  }
+
+  init(data) {
+    this.niveau = data.niveau || 0;
+    this.enfants = [2, 3, 4, 6][this.niveau] || 4;
+    this.coupes = [];
+    this.etape = "intro";
+    this.choix = 0;
+    this.bonus = 0;
+  }
+
+  create() {
+    const L = L_ECRAN, H = H_ECRAN;
+    this.cameras.main.fadeIn(400);
+    // ---- La pièce ----
+    // Image Gemini de la pièce si elle est là ; sinon la pièce dessinée par code
+    this.piece = this.textures.exists("piece-maison");
+    this.dy = this.piece ? 150 : 0;
+    const g = this.add.graphics();
+    if (this.piece) {
+      this.add.image(L / 2, H / 2, "piece-maison").setDisplaySize(L, H);
+      const feu = this.add.image(330, 600, "lueur").setTint(0xff9a3c).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6).setAlpha(0.5);
+      this.tweens.add({ targets: feu, scale: 1.4, alpha: 0.35, duration: 300, yoyo: true, repeat: -1 });
+    } else {
+    g.fillStyle(0x241a36).fillRect(0, 0, L, H);
+    g.fillStyle(0x2c2140).fillRect(0, 0, L, 360);
+    g.fillStyle(0x140f1e).fillRect(0, 720, L, 180); // plancher
+    g.lineStyle(2, 0x241b32);
+    for (let x = 0; x < L; x += 120) g.lineBetween(x, 720, x - 60, H);
+    // fenêtre sur la nuit enneigée
+    g.fillStyle(0x0d0a1e).fillRect(640, 110, 320, 230);
+    g.fillStyle(0xdfe8ff);
+    for (let i = 0; i < 40; i++) g.fillCircle(645 + Math.random() * 310, 115 + Math.random() * 220, Math.random() * 2 + 0.5);
+    g.lineStyle(10, 0x3a2c50).strokeRect(640, 110, 320, 230).lineBetween(800, 110, 800, 340).lineBetween(640, 225, 960, 225);
+    // cheminée avec un feu (la Lumière rapportée !)
+    g.fillStyle(0x3a2c50).fillRect(60, 380, 300, 340);
+    g.fillStyle(0x0d0a14).fillRect(110, 480, 200, 240);
+    g.fillStyle(0x4a3a64).fillRect(40, 360, 340, 30);
+    const feu = this.add.image(210, 650, "lueur").setTint(0xff9a3c).setBlendMode(Phaser.BlendModes.ADD).setScale(1.3);
+    this.tweens.add({ targets: feu, scale: 1.1, alpha: 0.7, duration: 300, yoyo: true, repeat: -1 });
+    this.add.particles(0, 0, "etincelle", {
+      x: { min: 160, max: 260 }, y: 700, speedY: { min: -120, max: -60 }, speedX: { min: -20, max: 20 },
+      scale: { start: 1.2, end: 0 }, tint: [0xfff0a0, 0xffb040, 0xff6020], lifespan: 700, frequency: 40, blendMode: "ADD",
+    });
+    // le sapin allumé
+    this.add.image(1440, 730, "sapin", 3).setOrigin(0.5, 1).setScale(1.5);
+    this.add.image(1440, 520, "lueur").setBlendMode(Phaser.BlendModes.ADD).setScale(2).setAlpha(0.35);
+
+    }
+
+    // ---- Les enfants, derrière la table ----
+    const debut = 800 - (this.enfants - 1) * 85;
+    this.places = [];
+    const echarpes = [0xd94040, 0x4fa3d9, 0x7bc96a, 0xe0b040, 0xc070d0, 0xf08a50];
+    this.spritesEnfants = [];
+    const peints = this.textures.exists("enfants");
+    for (let i = 0; i < this.enfants; i++) {
+      const x = debut + i * 170;
+      if (peints) {
+        // Enfants dessinés (Gemini) : 0-5 ils attendent, 6-11 ils sont contents avec leur part
+        const e = this.add.sprite(x, (this.piece ? 562 : 470) + this.dy, "enfants", i).setOrigin(0.5, 1).setScale(0.95);
+        this.tweens.add({ targets: e, y: e.y - 6, duration: 500 + i * 60, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+        this.spritesEnfants.push(e);
+        this.places.push(x);
+        continue;
+      }
+      const e = this.add.graphics();
+      e.fillStyle(0x0d0a14).fillCircle(x, 430, 34).fillRoundedRect(x - 40, 455, 80, 110, 24);
+      e.fillStyle(echarpes[i % echarpes.length]).fillRect(x - 36, 458, 72, 14);
+      e.fillStyle(0xfff4d8).fillCircle(x - 11, 426, 4).fillCircle(x + 11, 426, 4);
+      this.tweens.add({ targets: e, y: -6, duration: 500 + i * 60, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+      this.places.push(x);
+    }
+
+    // ---- La table et la bûche ----
+    if (!this.piece) {
+      g.fillStyle(0x3a2a20).fillRect(260, 560, 1080, 40);
+      g.fillStyle(0x24180f).fillRect(300, 600, 30, 120).fillRect(1270, 600, 30, 120);
+    }
+    this.X0 = 350;
+    this.LARG = 900;
+    this.buche = this.add.graphics();
+    this.bucheImg = null;
+    if (this.textures.exists("buche")) {
+      this.bucheImg = this.add.image(this.X0, 585 + this.dy, "buche").setOrigin(0, 1).setDisplaySize(this.LARG, 190);
+    } else this.dessinerBuche(this.buche, this.X0, this.LARG);
+
+    // ---- Le couteau qui va et vient ----
+    this.couteau = this.add.container(this.X0, 430);
+    if (this.textures.exists("couteau")) {
+      this.couteau.add(this.add.image(0, 20, "couteau").setOrigin(0.5, 1));
+      this.couteau.y = 400 + this.dy;
+    } else {
+      const lame = this.add.graphics();
+      lame.fillStyle(0xdfe8ff).fillTriangle(-8, 0, 8, 0, 0, 70);
+      lame.fillStyle(0x5a3a20).fillRect(-7, -46, 14, 46);
+      lame.fillStyle(0xf5c46b).fillRect(-12, -4, 24, 6);
+      this.couteau.add(lame);
+    }
+    this.vitesse = [260, 300, 340, 380][this.niveau] || 340;
+    this.sens = 1;
+
+    // ---- Textes ----
+    this.panneau = this.add.rectangle(L / 2, 70, 1300, 110, 0x0d0a18, 0.85).setStrokeStyle(2, 0xf5c46b);
+    this.consigne = texteTouches(this, L / 2, 70, `Partage la bûche en ${this.enfants} parts ÉGALES pour les ${this.enfants} enfants.\nAppuie sur [Espace] pour couper quand le couteau est au bon endroit.`, 26);
+    this.compteur = texte(this, L / 2, this.piece ? 862 : 770, `Coupes : 0 / ${this.enfants - 1}`, 32, OR, POLICE_TITRE).setOrigin(0.5);
+
+    this.touches = this.input.keyboard.addKeys("SPACE,DOWN,LEFT,RIGHT,ENTER,Q,D,S");
+
+    // ---- Écran d'explication avant de commencer ----
+    this.couteau.setVisible(false);
+    this.panneau.setVisible(false);
+    this.consigne.setVisible(false);
+    this.compteur.setVisible(false);
+    const n = this.enfants;
+    const voile = this.add.rectangle(L / 2, H / 2, L, H, 0x0d0a18, 0.72).setDepth(50);
+    const cadre = this.add.rectangle(L / 2, H / 2, 1100, 520, 0x140f22, 0.96).setStrokeStyle(3, 0xf5c46b).setDepth(51);
+    const titre = texte(this, L / 2, H / 2 - 200, "Le goûter des enfants", 64, OR, POLICE_TITRE).setOrigin(0.5).setDepth(52);
+    const corps = texte(this, L / 2, H / 2 - 20,
+      `Tu as rallumé leur maison !\nPour te remercier, les ${n} enfants partagent la bûche de Noël.\n\n` +
+      `Aide-les à la couper en ${n} parts ÉGALES :\nchacun doit avoir exactement autant que les autres.`, 32).setOrigin(0.5).setAlign("center").setLineSpacing(8).setDepth(52);
+    const go = texteTouches(this, L / 2, H / 2 + 170, "Le couteau va et vient : appuie sur [Espace] pour couper.\n[Espace] pour commencer", 28);
+    [].concat(go).forEach((o) => o && o.setDepth && o.setDepth(52));
+    this.tweens.add({ targets: titre, scale: 1.05, duration: 800, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    this.intro = [voile, cadre, titre, corps].concat(go);
+  }
+
+  commencer() {
+    this.intro.forEach((o) => o && o.destroy && o.destroy());
+    this.couteau.setVisible(true);
+    this.panneau.setVisible(true);
+    this.consigne.setVisible(true);
+    this.compteur.setVisible(true);
+    this.etape = "couper";
+  }
+
+  dessinerBuche(g, x, l) {
+    g.clear();
+    g.fillStyle(0x5a3420).fillRoundedRect(x, 500, l, 64, 22);
+    g.lineStyle(3, 0x3a2010);
+    for (let i = 30; i < l; i += 46) g.lineBetween(x + i, 512, x + i + 18, 556);
+    g.fillStyle(0xf4eedd).fillRoundedRect(x, 494, l, 18, 9);
+    for (let i = 20; i < l; i += 60) g.fillCircle(x + i, 512, 7);
+    g.fillStyle(0x3f7a3a).fillCircle(x + 40, 494, 10).fillCircle(x + l - 40, 494, 10);
+    g.fillStyle(0xd94040).fillCircle(x + 52, 490, 5).fillCircle(x + l - 52, 490, 5);
+  }
+
+  update(temps, delta) {
+    const k = this.touches;
+    const appui = (t) => Phaser.Input.Keyboard.JustDown(t);
+    if (this.etape === "intro") {
+      if (appui(k.SPACE) || appui(k.ENTER)) this.commencer();
+      return;
+    }
+    if (this.etape === "couper") {
+      this.couteau.x += this.sens * this.vitesse * (delta / 1000);
+      if (this.couteau.x > this.X0 + this.LARG - 10) this.sens = -1;
+      if (this.couteau.x < this.X0 + 10) this.sens = 1;
+      if (appui(k.SPACE) || appui(k.DOWN) || appui(k.S)) this.couper();
+    } else if (this.etape === "question") {
+      if (appui(k.LEFT) || appui(k.Q)) this.choisir(-1);
+      if (appui(k.RIGHT) || appui(k.D)) this.choisir(1);
+      if (appui(k.ENTER) || appui(k.SPACE)) this.repondre();
+    } else if (this.etape === "fin") {
+      if (appui(k.ENTER) || appui(k.SPACE)) this.sortir();
+    }
+  }
+
+  couper() {
+    const x = this.couteau.x;
+    this.coupes.push(x);
+    sons.jouer("casse");
+    const yC = this.couteau.y;
+    this.tweens.add({ targets: this.couteau, y: yC + 50, duration: 80, yoyo: true });
+    const trait = this.add.graphics();
+    if (this.bucheImg) trait.lineStyle(5, 0x1a0f08).lineBetween(x, 412 + this.dy, x, 582 + this.dy);
+    else trait.lineStyle(4, 0x1a0f08).lineBetween(x, 492, x, 566);
+    this.traits = (this.traits || []).concat(trait);
+    this.compteur.setText(`Coupes : ${this.coupes.length} / ${this.enfants - 1}`);
+    if (this.coupes.length >= this.enfants - 1) {
+      this.etape = "attente";
+      this.time.delayedCall(500, () => this.verifier());
+    }
+  }
+
+  verifier() {
+    this.couteau.setVisible(false);
+    const part = this.LARG / this.enfants;
+    const ideales = [];
+    for (let i = 1; i < this.enfants; i++) ideales.push(this.X0 + i * part);
+    const coupes = this.coupes.slice().sort((a, b) => a - b);
+    const ecart = coupes.reduce((t, c, i) => t + Math.abs(c - ideales[i]), 0) / coupes.length;
+    // Les bonnes places des coupes, en or
+    const g = this.add.graphics();
+    ideales.forEach((x) => {
+      g.lineStyle(5, 0xf5c46b, 0.95).lineBetween(x, this.bucheImg ? 395 + this.dy : 470, x, 600 + this.dy);
+    });
+    let message, couleur;
+    if (ecart < 25) { message = "Parfait ! Les parts sont bien égales"; couleur = OR; this.bonus += 150; sons.jouer("victoire"); }
+    else if (ecart < 60) { message = "Presque ! Les traits dorés montrent les parts égales"; couleur = CREME; this.bonus += 80; sons.jouer("eclat"); }
+    else { message = "Oh, les parts ne sont pas égales…\nLes traits dorés montrent où couper"; couleur = "#FFB0B0"; this.bonus += 30; sons.jouer("aie"); }
+    this.compteur.setText(message).setColor(couleur);
+    // Chaque enfant reçoit une part égale (on montre les vraies parts égales)
+    this.time.delayedCall(2200, () => {
+      this.compteur.setText("");
+      g.destroy();
+      this.buche.clear();
+      (this.traits || []).forEach((t) => t.destroy());
+      if (this.bucheImg) {
+        // La bûche se sépare en parts égales, chacune glisse sur l'assiette d'un enfant
+        const src = this.textures.get("buche").getSourceImage();
+        const k = src.width / this.LARG;
+        this.bucheImg.setVisible(false);
+        for (let i = 0; i < this.enfants; i++) {
+          const tx = this.places[i];
+          if (this.textures.exists("assiette")) this.add.image(tx, 600 + this.dy, "assiette").setScale(Math.min(1, 150 / 130 * (part / 160))).setDepth(1);
+          const p = this.add.image(this.X0, 585 + this.dy, "buche").setOrigin(0, 1).setDisplaySize(this.LARG, 190).setDepth(2);
+          p.setCrop(i * part * k + 3, 0, part * k - 6, src.height);
+          this.tweens.add({
+            targets: p, x: this.X0 + (tx - (this.X0 + i * part + part / 2)), y: 600 + this.dy, duration: 700, delay: i * 120, ease: "Back.out",
+            onComplete: () => {
+              const e = this.spritesEnfants[i];
+              if (e) {
+                // La part reste dans l'assiette : l'enfant saute de joie (pose d'attente, mains libres)
+                this.tweens.killTweensOf(e);
+                e.setFrame(i + 6); // bras levés, mains vides : la part reste dans l'assiette
+                // La grosse tranche est remplacée par une petite part posée dans l'assiette
+                if (this.textures.exists("part-buche")) {
+                  const pb = this.add.image(tx, 612 + this.dy, "part-buche").setOrigin(0.5, 1).setDepth(2).setAlpha(0);
+                  pb.setScale(Math.min(0.9, 70 / pb.height));
+                  this.tweens.add({ targets: pb, alpha: 1, duration: 200 });
+                  this.tweens.add({ targets: p, alpha: 0, duration: 200, onComplete: () => p.destroy() });
+                }
+                const y0 = (this.piece ? 562 : 470) + this.dy;
+                e.y = y0;
+                this.tweens.add({ targets: e, y: y0 - 26, duration: 180, yoyo: true, repeat: 2, ease: "Quad.out" });
+                const etoile = this.add.text(tx, y0 - 150, "★", { fontSize: "40px", color: "#ffd77a" }).setOrigin(0.5).setDepth(5).setAlpha(0);
+                this.tweens.add({ targets: etoile, alpha: 1, y: y0 - 190, duration: 400, yoyo: true, hold: 300, onComplete: () => etoile.destroy() });
+              }
+            },
+          });
+        }
+      } else {
+        for (let i = 0; i < this.enfants; i++) {
+          const p = this.add.graphics();
+          this.dessinerBuche(p, this.X0 + i * part + 4, part - 8);
+          this.tweens.add({ targets: p, x: this.places[i] - (this.X0 + i * part + part / 2), y: -10, duration: 700, delay: i * 120, ease: "Back.out" });
+        }
+      }
+      this.time.delayedCall(900 + this.enfants * 120, () => this.poserQuestion());
+    });
+  }
+
+  poserQuestion() {
+    this.etape = "question";
+    const n = this.enfants;
+    const juste = `1/${n}`;
+    const faux = [`1/${n + 1}`, `${n}/1`, `1/${n - 1}`].filter((f) => f !== juste && f !== "1/1");
+    this.reponses = Phaser.Utils.Array.Shuffle([juste, faux[0], faux[1]]);
+    this.juste = juste;
+    this.consigne.destroy();
+    this.consigne = texteTouches(this, L_ECRAN / 2, 70, `Quelle part de la bûche a chaque enfant ?\n[←] [→] pour choisir   ·   [Entrée] pour valider`, 26);
+    this.boutons = this.reponses.map((r, i) => {
+      const x = L_ECRAN / 2 + (i - 1) * 260;
+      const yB = this.piece ? 280 : 680;
+      const fond = this.add.rectangle(x, yB, 200, 110, 0x140f22, 0.92).setStrokeStyle(3, 0x5a5680);
+      const t = texte(this, x, yB, r, 56, CREME, POLICE_TITRE).setOrigin(0.5);
+      return { fond, t };
+    });
+    this.choix = 0;
+    this.choisir(0);
+  }
+
+  choisir(d) {
+    this.choix = (this.choix + d + 3) % 3;
+    this.boutons.forEach((b, i) => {
+      b.fond.setStrokeStyle(3, i === this.choix ? 0xf5c46b : 0x5a5680);
+      b.t.setColor(i === this.choix ? OR : CREME);
+      b.fond.setScale(i === this.choix ? 1.08 : 1);
+    });
+    if (d) sons.jouer("clic");
+  }
+
+  repondre() {
+    this.etape = "fin";
+    const n = this.enfants;
+    const bon = this.reponses[this.choix] === this.juste;
+    this.boutons.forEach((b, i) => {
+      if (this.reponses[i] === this.juste) b.fond.setStrokeStyle(4, 0x7bc96a);
+      else if (i === this.choix) b.fond.setStrokeStyle(4, 0xd94040);
+    });
+    let message;
+    if (bon) {
+      this.bonus += 100;
+      sons.jouer("livrer");
+      message = `Bravo ! La bûche est coupée en ${n} parts égales :\nchaque enfant a 1/${n} de la bûche.`;
+    } else {
+      sons.jouer("aie");
+      message = `Pas tout à fait… La bûche est coupée en ${n} parts égales,\ndonc chaque enfant a 1/${n} (une part sur ${n}).`;
+    }
+    this.add.rectangle(L_ECRAN / 2, 820, 1300, 120, 0x0d0a18, 0.9).setStrokeStyle(2, 0xf5c46b);
+    texte(this, L_ECRAN / 2, 805, message, 30, bon ? OR : CREME).setOrigin(0.5).setAlign("center");
+    texteTouches(this, L_ECRAN / 2, 862, `Bonus : +${this.bonus}   ·   [Entrée] pour repartir`, 22, OR);
+  }
+
+  sortir() {
+    this.etape = "sortie";
+    this.cameras.main.fadeOut(400);
+    this.cameras.main.once("camerafadeoutcomplete", () => {
+      const jeu = this.scene.get("jeu");
+      jeu.score += this.bonus;
+      jeu.majInterface();
+      // Retour dans la rue : le héros ressort de la cheminée
+      const cam = jeu.cameras.main;
+      cam.setZoom(1);
+      jeu.joueur.setVisible(true);
+      jeu.joueur.body.enable = true;
+      jeu.joueur.setPosition(jeu.checkpoint.x, jeu.checkpoint.y - 40).setVelocity(0, -500);
+      cam.startFollow(jeu.joueur, true, 0.12, 0.12);
+      cam.fadeIn(500);
+      jeu.bulle(jeu.joueur.x, jeu.joueur.y - 80, `Merci ! +${this.bonus}`, 34);
+      this.scene.resume("jeu");
+      this.scene.stop();
+    });
+  }
+}
+
 class Boss extends Phaser.Scene {
   constructor() {
     super("boss");
@@ -2679,6 +4009,7 @@ class Boss extends Phaser.Scene {
     this.phase = data.phase || 1;
     // La scène peut redémarrer : on remet tout à zéro
     this.fini = false;
+    this.enAttaque = false;
     this.etourdi = false;
     this.pique = false;
     this.porte = null;
@@ -2690,21 +4021,54 @@ class Boss extends Phaser.Scene {
 
   create() {
     creerTexturesBoss(this);
-    if (sons) sons.changerStyle(2);
-    this.SOL = 700;
-    this.add.image(L_ECRAN / 2, H_ECRAN / 2, "atelier-complet").setDisplaySize(L_ECRAN, H_ECRAN).setTint(0xb8b0d8);
-    // Halo de la Lumière prisonnière (au centre du décor)
-    this.lumiere = this.add.image(800, 330, "lueur").setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.45);
-    this.tweens.add({ targets: this.lumiere, alpha: 0.25, duration: 1400, yoyo: true, repeat: -1 });
-    neige(this, 42, 0).setAlpha(0.4);
+    creerTexturesSol(this, 4);
+    if (sons) sons.changerStyle(5);
+    this.SOL = 760;
+    const LARGE = 1780;
+    this.LARGE = LARGE;
+    this.physics.world.setBounds(0, 0, LARGE, H_ECRAN);
+    this.cameras.main.setBounds(0, 0, LARGE, H_ECRAN);
 
-    // Sol et deux plateformes
+    // ---- Plan 1 : le fond de l'atelier (bouge peu) ----
+    this.add.image(LARGE / 2, H_ECRAN / 2 - 20, "atelier-complet").setDisplaySize(1880, 1060).setScrollFactor(0.35).setTint(0x6e6890).setDepth(-20);
+    this.lumiere = this.add.image(LARGE / 2, 330, "lueur").setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.45).setScrollFactor(0.35).setDepth(-19);
+    this.tweens.add({ targets: this.lumiere, alpha: 0.25, duration: 1400, yoyo: true, repeat: -1 });
+    // brume violette entre le fond et le milieu
+    this.add.rectangle(LARGE / 2, H_ECRAN / 2, LARGE * 2, H_ECRAN, 0x1a1430, 0.45).setScrollFactor(0).setDepth(-15);
+
+    // ---- Plan 2 : engrenages géants et chaînes (vitesse moyenne) ----
+    [[180, 220, 4.2, 1], [620, 110, 2.6, -1], [1250, 180, 3.6, 1], [1760, 300, 2.8, -1]].forEach(([x, y, e, sens]) => {
+      const g = this.add.image(x, y, "engrenage").setScale(e).setTint(0x221a38).setScrollFactor(0.65).setDepth(-12).setAlpha(0.95);
+      this.tweens.add({ targets: g, angle: 360 * sens, duration: 26000 / (4.5 - e + 1), repeat: -1 });
+    });
+    const chaines = this.add.graphics().setScrollFactor(0.8).setDepth(-11);
+    [120, 420, 860, 1320, 1700].forEach((x, i) => {
+      chaines.fillStyle(0x140f22);
+      for (let y = 0; y < 220 + (i % 3) * 90; y += 22) chaines.fillEllipse(x, y, i % 2 ? 10 : 14, 18);
+    });
+    // vapeur qui sort des tuyaux
+    this.add.particles(0, 0, "flocon", {
+      x: { min: 0, max: LARGE }, y: 640,
+      speedY: { min: -60, max: -30 }, scale: { start: 2, end: 6 }, alpha: { start: 0.12, end: 0 },
+      tint: 0xb8b0d8, lifespan: 4000, frequency: 260,
+    }).setScrollFactor(0.8).setDepth(-10);
+
+    // ---- Plan 3 : le sol et les passerelles où l'on joue ----
     this.solides = this.physics.add.staticGroup();
-    const sol = this.add.rectangle(L_ECRAN / 2, this.SOL + 100, L_ECRAN, 200, 0x000000, 0);
+    this.add.tileSprite(LARGE / 2, this.SOL + 32, LARGE, 64, "sol4-0").setDepth(2);
+    this.add.tileSprite(LARGE / 2, this.SOL + 64 + 80, LARGE, 160, "terre4-0").setDepth(2).setTint(0x8a84a8);
+    const sol = this.add.zone(LARGE / 2, this.SOL + 100, LARGE, 200);
     this.physics.add.existing(sol, true);
     this.solides.add(sol);
-    [[330, 520], [760, 470]].forEach(([x, y]) => {
-      const p = this.add.tileSprite(x, y, 192, 24, "plateforme").setDepth(2);
+    const passerelles = this.add.graphics().setDepth(1);
+    [[330, 560], [720, 470], [1110, 560]].forEach(([x, y]) => {
+      // chaînes qui tiennent la passerelle au plafond
+      passerelles.lineStyle(5, 0x140f22).lineBetween(x - 80, 0, x - 80, y).lineBetween(x + 80, 0, x + 80, y);
+      passerelles.lineStyle(2, 0x5a5680).lineBetween(x - 82, 0, x - 82, y).lineBetween(x + 78, 0, x + 78, y);
+      // passerelle épaisse avec un liseré doré : on voit tout de suite où marcher
+      passerelles.fillStyle(0x140f22).fillRect(x - 116, y - 4, 232, 30);
+      passerelles.fillStyle(0xf5c46b, 0.85).fillRect(x - 116, y - 13, 232, 3);
+      const p = this.add.tileSprite(x, y, 224, 24, "plateforme").setDepth(2);
       this.physics.add.existing(p, true);
       p.body.checkCollision.down = false;
       p.body.checkCollision.left = false;
@@ -2712,19 +4076,38 @@ class Boss extends Phaser.Scene {
       this.solides.add(p);
     });
 
-    // Le Grand Éteigneur
-    this.bossX = 1300;
+    // ---- Plan 4 : silhouettes du premier plan (bougent plus vite que nous) ----
+    [[-40, 900, 5.5], [LARGE + 40, 880, 6], [LARGE / 2, 1000, 4]].forEach(([x, y, e]) => {
+      const g = this.add.image(x, y, "engrenage").setScale(e).setTint(0x07050d).setScrollFactor(1.25).setDepth(40);
+      this.tweens.add({ targets: g, angle: -360, duration: 30000, repeat: -1 });
+    });
+    this.add.particles(0, 0, "etincelle", {
+      x: { min: 0, max: LARGE }, y: 920,
+      speedY: { min: -90, max: -40 }, speedX: { min: -20, max: 20 },
+      scale: { start: 0.5, end: 0 }, alpha: { start: 0.9, end: 0 },
+      tint: [0xffb040, 0xff7a3c], blendMode: "ADD", lifespan: 5000, frequency: 220,
+    }).setDepth(41);
+
+    // ---- Le Grand Éteigneur (ton dessin) ----
+    this.bossX = 1460;
     this.boss = this.add.container(this.bossX, this.SOL);
-    this.cle = this.add.image(95, -300, "cle-boss").setOrigin(0.1, 0.5);
-    const contreJour = this.add.image(0, -330, "lueur").setTint(0x8a6cff).setBlendMode(Phaser.BlendModes.ADD).setScale(2.6, 3.4).setAlpha(0.35);
-    const corps = this.add.image(0, 0, "boss-geant").setOrigin(0.5, 1);
-    this.oeil = this.add.image(2, -420, "lueur").setTint(0xb48cff).setBlendMode(Phaser.BlendModes.ADD).setScale(0.45);
-    this.boss.add([contreJour, this.cle, corps, this.oeil]).setDepth(5);
-    this.tweens.add({ targets: this.cle, angle: 360, duration: 2400, repeat: -1 });
+    const contreJour = this.add.image(0, -300, "lueur").setTint(0x8a6cff).setBlendMode(Phaser.BlendModes.ADD).setScale(2.6, 3.4).setAlpha(0.3);
+    this.corpsBoss = this.add.sprite(0, 4, "boss-combat", 0).setOrigin(0.5, 1);
+    if (!this.anims.exists("boss-attente")) this.anims.create({ key: "boss-attente", frames: this.anims.generateFrameNumbers("boss-combat", { frames: [0, 1] }), frameRate: 3, repeat: -1 });
+    this.corpsBoss.play("boss-attente");
+    this.oeil = this.add.image(-56, -415, "lueur").setTint(0xb48cff).setBlendMode(Phaser.BlendModes.ADD).setScale(0.55);
+    this.boss.add([contreJour, this.corpsBoss, this.oeil]).setDepth(5);
     this.tweens.add({ targets: this.oeil, alpha: 0.5, duration: 600, yoyo: true, repeat: -1 });
-    this.respiration = this.tweens.add({ targets: this.boss, y: this.SOL - 10, duration: 1300, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    this.respiration = this.tweens.add({ targets: this.corpsBoss, scaleY: 0.97, scaleX: 1.02, duration: 900, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    // il fait les cent pas sur la droite de l'atelier
+    this.marche = this.tweens.add({
+      targets: this.boss, x: { from: 1560, to: 1360 }, duration: 3000, yoyo: true, repeat: -1, ease: "Sine.inOut",
+      onUpdate: () => { this.bossX = this.boss.x; },
+      onYoyo: () => { this.corpsBoss.setFlipX(true); this.oeil.x = 56; },
+      onRepeat: () => { this.corpsBoss.setFlipX(false); this.oeil.x = -56; },
+    });
     // Zone de la tête (pour le saut dessus) et du chapeau (pour les boules)
-    this.tete = this.add.zone(this.bossX + 20, this.SOL - 470, 150, 80);
+    this.tete = this.add.zone(this.bossX, this.SOL - 330, 190, 150);
     this.physics.add.existing(this.tete, true);
     this.etourdi = false;
     this.pvMax = 7;
@@ -2735,6 +4118,7 @@ class Boss extends Phaser.Scene {
     this.joueur.body.setSize(28, 48).setOffset(14, 7);
     this.joueur.setCollideWorldBounds(true);
     this.physics.add.collider(this.joueur, this.solides);
+    this.cameras.main.startFollow(this.joueur, true, 0.08, 0.08);
     this.tempsSol = 0;
     this.tempsAppuiSaut = -1000;
     this.invincible = false;
@@ -2744,17 +4128,27 @@ class Boss extends Phaser.Scene {
     this.lettres = this.input.keyboard.addKeys("Z,Q,S,D,A,W,E,X");
     this.input.keyboard.on("keydown-M", () => sons.basculerMusique());
 
-    // Ondes de choc
+    // Attaques : ondes de choc au sol et boules de suie qui tombent
     this.ondes = this.physics.add.group({ allowGravity: false });
     this.physics.add.overlap(this.joueur, this.ondes, (j, o) => {
       o.destroy();
       this.blesser();
     });
-    this.time.addEvent({ delay: 4200, loop: true, callback: () => this.attaque() });
+    this.nAttaque = 0;
+    this.time.addEvent({ delay: 4600, loop: true, callback: () => this.attaque() });
 
+    this.indiceE = texteTouches(this, 0, 0, "[E]", 22).setDepth(60).setVisible(false);
     this.creerInterface();
     this.cameras.main.fadeIn(600);
     this.annonce(["", "Le Grand Éteigneur !", "Il se relève !", "Dernière chance pour lui !"][this.phase], () => this.demarrerPhase());
+  }
+
+  // La tête suit le boss
+  majTete() {
+    const b = this.boss;
+    const haut = 415;
+    this.tete.setPosition(b.x - 20, b.y - haut);
+    this.tete.body.updateFromGameObject();
   }
 
   // Enlève un objet, son texte et ses collisions
@@ -2769,13 +4163,13 @@ class Boss extends Phaser.Scene {
 
   // ---------- Interface ----------
   creerInterface() {
-    this.add.rectangle(0, 0, L_ECRAN, 84, 0x0d0a18, 0.7).setOrigin(0).setDepth(100);
+    this.add.rectangle(0, 0, L_ECRAN, 84, 0x0d0a18, 0.7).setOrigin(0).setDepth(100).setScrollFactor(0);
     this.iconesVies = [];
-    for (let i = 0; i < 5; i++) this.iconesVies.push(this.add.image(46 + i * 52, 42, "icones", 0).setDepth(101));
-    texte(this, L_ECRAN / 2, 26, "Le Grand Éteigneur", 26, "#C9B8FF", POLICE_TITRE).setOrigin(0.5).setDepth(101);
-    this.barre = this.add.rectangle(L_ECRAN / 2 - 300, 58, 600, 14, 0xb48cff).setOrigin(0, 0.5).setDepth(101);
-    this.add.rectangle(L_ECRAN / 2, 58, 604, 18).setStrokeStyle(2, 0xf4eedd).setDepth(101);
-    this.panneau = this.add.container(L_ECRAN / 2, 150).setDepth(90);
+    for (let i = 0; i < 5; i++) this.iconesVies.push(this.add.image(46 + i * 52, 42, "icones", 0).setDepth(101).setScrollFactor(0));
+    texte(this, L_ECRAN / 2, 26, "Le Grand Éteigneur", 26, "#C9B8FF", POLICE_TITRE).setOrigin(0.5).setDepth(101).setScrollFactor(0);
+    this.barre = this.add.rectangle(L_ECRAN / 2 - 300, 58, 600, 14, 0xb48cff).setOrigin(0, 0.5).setDepth(101).setScrollFactor(0);
+    this.add.rectangle(L_ECRAN / 2, 58, 604, 18).setStrokeStyle(2, 0xf4eedd).setDepth(101).setScrollFactor(0);
+    this.panneau = this.add.container(L_ECRAN / 2, 150).setDepth(90).setScrollFactor(0);
     this.panneauFond = this.add.rectangle(0, 0, 760, 96, 0x0d0a18, 0.8).setStrokeStyle(2, 0xf5c46b);
     this.panneauTexte = texte(this, 0, 0, "", 44, CREME, POLICE_TITRE).setOrigin(0.5);
     this.panneau.add([this.panneauFond, this.panneauTexte]).setVisible(false);
@@ -2794,12 +4188,14 @@ class Boss extends Phaser.Scene {
   }
 
   annonce(t, suite) {
-    const f = this.add.rectangle(L_ECRAN / 2, 420, L_ECRAN, 180, 0x0d0a18, 0.75).setDepth(110);
-    const tx = texte(this, L_ECRAN / 2, 420, t, 72, OR, POLICE_TITRE).setOrigin(0.5).setDepth(111);
+    const f = this.add.rectangle(L_ECRAN / 2, 420, L_ECRAN, 180, 0x0d0a18, 0.75).setDepth(110).setScrollFactor(0);
+    const tx = texte(this, L_ECRAN / 2, 420, t, 72, OR, POLICE_TITRE).setOrigin(0.5).setDepth(111).setScrollFactor(0);
     this.tweens.add({ targets: [f, tx], alpha: { from: 1, to: 0 }, delay: 1500, duration: 500, onComplete: () => { f.destroy(); tx.destroy(); if (suite) suite(); } });
   }
 
   bulle(x, y, contenu, taille = 30, couleur = OR) {
+    const cam = this.cameras.main;
+    x = Phaser.Math.Clamp(x, cam.scrollX + 320, cam.scrollX + L_ECRAN - 320);
     const t = texte(this, x, y, contenu, taille, couleur).setOrigin(0.5).setDepth(95);
     this.tweens.add({ targets: t, y: y - 60, alpha: 0, duration: 1800, ease: "Sine.out", onComplete: () => t.destroy() });
   }
@@ -2844,7 +4240,7 @@ class Boss extends Phaser.Scene {
     this.panneauTexte.setFontSize(36);
     this.reponseJuste = juste;
     this.lanternes = valeurs.map((v, i) => {
-      const x = 260 + i * 300;
+      const x = [330, 720, 1110][i];
       const halo = this.add.image(x, 310, "lueur").setBlendMode(Phaser.BlendModes.ADD).setScale(0.7).setAlpha(0.35).setDepth(5);
       const l = this.physics.add.staticSprite(x, 300, "lanterne", 0).setDepth(6).setTint(0xd8d0f0);
       l.halo = halo;
@@ -2888,10 +4284,10 @@ class Boss extends Phaser.Scene {
     const valeurs = series[this.manche % series.length];
     this.ordre = valeurs.slice();
     this.prochaine = 0;
-    this.question("Attrape les étoiles\nde la plus PETITE à la plus GRANDE");
+    this.question("Attrape les étoiles avec E\nde la plus PETITE à la plus GRANDE");
     this.panneauFond.height = 130;
     this.panneauTexte.setFontSize(34);
-    const places = Phaser.Utils.Array.Shuffle([[150, 620], [330, 420], [560, 600], [760, 360], [960, 560], [560, 300]]).slice(0, 5);
+    const places = Phaser.Utils.Array.Shuffle([[150, 690], [330, 490], [560, 690], [720, 400], [960, 690], [1110, 490]]).slice(0, 5);
     const melange = Phaser.Utils.Array.Shuffle(valeurs.slice());
     this.etoiles = melange.map((v, i) => {
       const [x, y] = places[i];
@@ -2899,7 +4295,7 @@ class Boss extends Phaser.Scene {
       e.setData("valeur", v);
       e.texte = texte(this, x, y + 46, String(v).replace(".", ","), 32, "#FFF4D8").setOrigin(0.5).setDepth(7);
       this.tweens.add({ targets: e, angle: 360, duration: 6000, repeat: -1 });
-      e.collisions = [this.physics.add.overlap(this.joueur, e, () => this.attraperEtoile(e))];
+      e.collisions = [this.physics.add.overlap(this.joueur, e, () => e.setData("proche", this.time.now))];
       return e;
     });
   }
@@ -2919,7 +4315,7 @@ class Boss extends Phaser.Scene {
     } else {
       // Mauvais ordre : on montre le bon ordre et on recommence
       sons.jouer("aie");
-      this.bulle(L_ECRAN / 2, 250, "L'ordre était : " + this.ordre.map((x) => String(x).replace(".", ",")).join(" < "), 30, "#FFB0B0");
+      this.bulle(this.cameras.main.midPoint.x, 250, "L'ordre était : " + this.ordre.map((x) => String(x).replace(".", ",")).join(" < "), 30, "#FFB0B0");
       this.prochaine = 0;
       this.etoiles.forEach((x) => { x.setData("prise", false).setFrame(0).setAlpha(1); x.texte.setAlpha(1); });
       this.rire();
@@ -3018,27 +4414,37 @@ class Boss extends Phaser.Scene {
   // ---------- Le boss réagit ----------
   rayon(x, y) {
     const g = this.add.graphics().setDepth(30).setBlendMode(Phaser.BlendModes.ADD);
-    g.lineStyle(10, 0xffd27a, 0.9).lineBetween(x, y, this.bossX + 5, this.SOL - 420);
-    g.lineStyle(3, 0xffffff, 1).lineBetween(x, y, this.bossX + 5, this.SOL - 420);
+    const ox = this.boss.x + this.oeil.x, oy = this.boss.y - 415;
+    g.lineStyle(10, 0xffd27a, 0.9).lineBetween(x, y, ox, oy);
+    g.lineStyle(3, 0xffffff, 1).lineBetween(x, y, ox, oy);
     this.tweens.add({ targets: g, alpha: 0, duration: 700, onComplete: () => g.destroy() });
   }
 
   rire() {
-    this.tweens.add({ targets: this.boss, x: this.bossX + 8, duration: 60, yoyo: true, repeat: 7 });
-    this.bulle(this.bossX - 80, this.SOL - 600, "Ha ! Ha ! Ha !", 34, "#C9B8FF");
+    this.tweens.add({ targets: this.corpsBoss, angle: { from: -4, to: 4 }, duration: 70, yoyo: true, repeat: 7, onComplete: () => this.corpsBoss.setAngle(0) });
+    this.bulle(this.boss.x - 60, this.SOL - 640, "Ha ! Ha ! Ha !", 34, "#C9B8FF");
   }
 
   // Étourdi : il s'agenouille, sa tête est à portée. Il faut lui sauter dessus !
   etourdir(suite) {
     this.etourdi = true;
+    // On interrompt l'attaque en cours
+    (this.attaqueTweens || []).forEach((t) => t.remove());
+    this.corpsBoss.setScale(1).setAngle(0);
+    this.enAttaque = false;
     this.panneau.setVisible(false);
     this.suiteEtourdi = suite;
-    this.respiration.pause();
-    this.tweens.add({ targets: this.boss, y: this.SOL + 230, angle: -8, duration: 500, ease: "Back.out" });
-    this.tete.setPosition(this.bossX + 10, this.SOL - 240);
-    this.tete.body.updateFromGameObject();
+    this.marche.pause();
+    // Il s'écroule : le chapeau tombe à hauteur du héros
+    this.corpsBoss.stop().setFrame(3);
+    this.oeil.setVisible(false);
+    this.tweens.add({ targets: this.boss, y: this.SOL + 220, angle: -12, duration: 500, ease: "Back.out" });
     this.oeil.setTint(0xffffff);
-    this.bulle(this.bossX - 150, this.SOL - 420, "Il est sonné !\nSaute sur sa tête !", 34);
+    this.etoilesTete = this.add.particles(0, 0, "etincelle", {
+      follow: this.tete, speed: 0, scale: 1.2, lifespan: 900, frequency: 120, tint: 0xfff0a0,
+      emitZone: { type: "edge", source: new Phaser.Geom.Circle(0, -40, 70), quantity: 8 }, blendMode: "ADD",
+    }).setDepth(30);
+    this.bulle(this.boss.x - 150, this.SOL - 380, "Il est sonné !\nSaute sur son chapeau !", 34);
     this.finEtourdi = this.time.delayedCall(5000, () => this.relever(false));
   }
 
@@ -3046,9 +4452,9 @@ class Boss extends Phaser.Scene {
     if (!this.etourdi) return;
     this.etourdi = false;
     if (this.finEtourdi) this.finEtourdi.remove();
-    this.tweens.add({ targets: this.boss, y: this.SOL, angle: 0, duration: 600, ease: "Sine.out", onComplete: () => this.respiration.resume() });
-    this.tete.setPosition(this.bossX + 20, this.SOL - 470);
-    this.tete.body.updateFromGameObject();
+    if (this.etoilesTete) { this.etoilesTete.destroy(); this.etoilesTete = null; }
+    this.tweens.add({ targets: this.boss, y: this.SOL, angle: 0, duration: 600, ease: "Sine.out", onComplete: () => !this.fini && this.marche.resume() });
+    this.time.delayedCall(touche ? 500 : 0, () => { if (this.fini) return; this.corpsBoss.play("boss-attente"); this.oeil.setVisible(true); });
     this.oeil.setTint(0xb48cff);
     if (!touche) {
       // Pas touché à temps : on refait la même épreuve
@@ -3068,6 +4474,7 @@ class Boss extends Phaser.Scene {
   }
 
   frapperBoss() {
+    this.corpsBoss.stop().setFrame(4);
     this.pv--;
     this.majInterface();
     sons.jouer("ecrase");
@@ -3081,15 +4488,97 @@ class Boss extends Phaser.Scene {
   }
 
   attaque() {
-    if (this.etourdi || this.fini) return;
-    // Il frappe le sol : une onde court vers la gauche, il faut sauter par-dessus
-    this.tweens.add({ targets: this.boss, angle: -5, duration: 150, yoyo: true });
-    this.cameras.main.shake(150, 0.006);
-    sons.jouer("atterrissage");
-    const o = this.ondes.create(this.bossX - 160, this.SOL - 35, "onde").setDepth(19);
-    o.body.setSize(80, 50).setOffset(40, 20);
-    o.setVelocityX(-520);
-    this.time.delayedCall(4000, () => o.active && o.destroy());
+    if (this.etourdi || this.fini || this.enAttaque) return;
+    this.nAttaque++;
+    this.enAttaque = true;
+    this.attaqueTweens = [];
+    const tw = (cfg) => { const t = this.tweens.add(cfg); this.attaqueTweens.push(t); return t; };
+    this.marche.pause();
+    const fin = () => {
+      this.enAttaque = false;
+      if (this.etourdi || this.fini) return;
+      this.oeil.setTint(0xb48cff);
+      this.corpsBoss.play("boss-attente");
+      this.marche.resume();
+    };
+    // Il prévient toujours : l'œil devient rouge et un « ! » apparaît
+    this.oeil.setTint(0xff5a5a);
+    const alerte = texte(this, this.boss.x + this.oeil.x, this.SOL - 640, "!", 90, "#FF7A7A", POLICE_TITRE).setOrigin(0.5).setDepth(31);
+    this.tweens.add({ targets: alerte, scale: { from: 0.4, to: 1.2 }, duration: 300, yoyo: true, repeat: 1, onComplete: () => alerte.destroy() });
+    const poussiere = (x, n) => this.add.particles(x, this.SOL - 6, "flocon", {
+      speedX: { min: -260, max: 260 }, speedY: { min: -180, max: -40 }, scale: { start: 2.2, end: 0 }, alpha: { start: 0.7, end: 0 },
+      tint: 0xc8c0e0, lifespan: 700, quantity: n, emitting: false,
+    }).setDepth(22).explode(n);
+
+    if (this.nAttaque % 2 === 1) {
+      // 1) LE GRAND SAUT : il se ramasse, bondit et écrase le sol -> deux ondes à sauter
+      this.corpsBoss.stop().setFrame(0);
+      tw({ targets: this.corpsBoss, scaleY: 0.78, scaleX: 1.14, duration: 550, ease: "Sine.out" });
+      tw({ targets: this.boss, x: this.boss.x + 6, duration: 50, yoyo: true, repeat: 5 });
+      this.time.delayedCall(560, () => {
+        if (this.etourdi || this.fini) return fin();
+        poussiere(this.boss.x, 14);
+        tw({ targets: this.corpsBoss, scaleY: 1.18, scaleX: 0.88, duration: 200 });
+        tw({
+          targets: this.boss, y: this.SOL - 300, duration: 380, ease: "Quad.out",
+          onComplete: () => tw({
+            targets: this.boss, y: this.SOL, duration: 230, delay: 160, ease: "Quad.in",
+            onComplete: () => {
+              if (this.etourdi || this.fini) return fin();
+              tw({ targets: this.corpsBoss, scaleY: 0.8, scaleX: 1.18, duration: 90, yoyo: true, onComplete: () => this.corpsBoss.setScale(1) });
+              this.cameras.main.shake(260, 0.012);
+              sons.jouer("atterrissage");
+              poussiere(this.boss.x - 120, 18);
+              poussiere(this.boss.x + 120, 18);
+              [-1, 1].forEach((sens) => {
+                const o = this.ondes.create(this.boss.x + sens * 170, this.SOL - 35, "onde").setDepth(19).setFlipX(sens > 0).setTint(0xd8b8ff);
+                o.body.setSize(80, 50).setOffset(20, 20);
+                o.setVelocityX(sens * 520);
+                this.add.particles(0, 0, "etincelle", { follow: o, speed: 30, scale: { start: 1, end: 0 }, tint: 0xb48cff, lifespan: 400, frequency: 40, blendMode: "ADD" }).setDepth(18);
+                this.time.delayedCall(4000, () => o.active && o.destroy());
+              });
+              this.time.delayedCall(500, fin);
+            },
+          }),
+        });
+      });
+    } else {
+      // 2) LA PLUIE DE SUIE : il aspire la Lumière (bras levé), crache la suie vers le plafond,
+      //    puis des boules violettes retombent là où des cercles rouges clignotent
+      this.corpsBoss.stop().setFrame(2);
+      sons.jouer("vent");
+      const ox = this.boss.x + this.oeil.x, oy = this.boss.y - 415;
+      this.add.particles(ox, oy, "flocon", {
+        speedY: { min: -700, max: -500 }, speedX: { min: -120, max: 120 }, scale: { start: 2.5, end: 4 }, alpha: { start: 0.8, end: 0 },
+        tint: 0x2a1a40, lifespan: 800, quantity: 30, emitting: false,
+      }).setDepth(21).explode(30);
+      const centre = this.joueur.x;
+      [-280, 0, 280].forEach((dx, i) => {
+        const x = Phaser.Math.Clamp(centre + dx + Phaser.Math.Between(-40, 40), 60, this.LARGE - 60);
+        const cible = this.add.ellipse(x, this.SOL + 2, 120, 26, 0xff4a6a, 0.85).setDepth(3);
+        const ombreB = this.add.ellipse(x, this.SOL + 2, 20, 6, 0x10061c, 0.8).setDepth(3.1);
+        this.tweens.add({ targets: ombreB, scaleX: 5, scaleY: 3.5, duration: 1100 + i * 200 + 800 });
+        this.time.delayedCall(1100 + i * 200 + 820, () => ombreB.destroy());
+        const marque = texte(this, x, this.SOL - 40, "!", 40, "#FF7A7A", POLICE_TITRE).setOrigin(0.5).setDepth(31);
+        this.tweens.add({ targets: [cible, marque], alpha: 0.2, duration: 160, yoyo: true, repeat: -1 });
+        this.time.delayedCall(1100 + i * 200, () => {
+          cible.destroy();
+          marque.destroy();
+          if (this.fini) return;
+          const b = this.ondes.create(x, -60, "boule-boss", 0).setTint(0xd8b8ff).setDepth(60).setScale(1.8);
+          b.body.setCircle(24, 8, 8);
+          b.setVelocityY(1000);
+          const halo = this.add.image(x, -60, "lueur").setTint(0x8a5cff).setBlendMode(Phaser.BlendModes.ADD).setScale(0.8).setDepth(59.5);
+          const trainee = this.add.particles(0, 0, "etincelle", { follow: b, speedY: -60, scale: { start: 1.4, end: 0 }, tint: [0xb48cff, 0x5a3a8a], lifespan: 350, frequency: 20, blendMode: "ADD" }).setDepth(59);
+          const suivre = this.time.addEvent({ delay: 16, loop: true, callback: () => b.active && halo.setPosition(b.x, b.y) });
+          this.time.delayedCall(820, () => {
+            suivre.remove(); halo.destroy(); trainee.destroy();
+            if (b.active) { this.fxBoule(b.x, this.SOL - 20); poussiere(b.x, 10); b.destroy(); }
+          });
+        });
+      });
+      this.time.delayedCall(1900, fin);
+    }
   }
 
   blesser() {
@@ -3113,6 +4602,8 @@ class Boss extends Phaser.Scene {
     this.fini = true;
     this.panneau.setVisible(false);
     sons.jouer("victoire");
+    this.marche.stop();
+    this.corpsBoss.stop().setFrame(4);
     this.tweens.add({ targets: this.boss, y: this.SOL + 700, angle: -25, alpha: 0.4, duration: 2200, ease: "Sine.in" });
     this.tweens.add({ targets: this.lumiere, scale: 9, alpha: 0.9, duration: 2400, delay: 800 });
     this.cameras.main.flash(1200, 255, 220, 150);
@@ -3153,14 +4644,20 @@ class Boss extends Phaser.Scene {
       j.setVelocity(0, PIQUE);
       sons.jouer("pique");
     }
-    if (appuiLancer) this.lancer();
+    // Étoiles : on les attrape seulement en appuyant sur E (plus de prise par accident)
+    const etoileProche = this.etoiles && this.etoiles.find((e) => e.active && !e.retire && !e.getData("prise") && this.time.now - (e.getData("proche") || 0) < 120);
+    this.indiceE.setVisible(!!etoileProche);
+    if (etoileProche) this.indiceE.setPosition(etoileProche.x, etoileProche.y - 70);
+    if (appuiLancer && etoileProche) this.attraperEtoile(etoileProche);
+    else if (appuiLancer) this.lancer();
 
+    this.majTete();
     // Saut sur la tête du boss quand il est sonné
     if (this.etourdi && corps.velocity.y > 0 && Phaser.Geom.Intersects.RectangleToRectangle(j.getBounds(), this.tete.getBounds())) {
       this.frapperBoss();
     }
     // Toucher le boss debout fait mal
-    if (!this.etourdi && !this.invincible && temps > this.grace && Math.abs(j.x - this.bossX) < 120 && j.y > this.SOL - 520) this.blesser();
+    if (!this.etourdi && !this.invincible && temps > this.grace && Math.abs(j.x - (this.boss.x - 20)) < 120 && j.y > this.boss.y - 420 && j.y < this.boss.y + 20) this.blesser();
 
     // La boule portée suit le héros
     if (this.porte && this.porte.active) {
@@ -3199,13 +4696,14 @@ class Fin extends Phaser.Scene {
     this.add.rectangle(0, 0, L_ECRAN, H_ECRAN, 0x0d0a18, 0.3).setOrigin(0);
     neige(this);
     sons.jouer("victoire");
+    sons.changerStyle(3);
 
     texte(this, L_ECRAN / 2, 220, "Givrebourg brille à nouveau !", 76, OR, POLICE_TITRE).setOrigin(0.5);
     texte(this, L_ECRAN / 2, 320, "Grâce à toi, les enfants passeront Noël au chaud.", 34).setOrigin(0.5);
     texte(this, L_ECRAN / 2, 400, `Score final : ${data.score || 0}`, 44, OR).setOrigin(0.5);
 
     creerTexturesBoss(this);
-    const boss = this.add.image(1400, 900, "boss-geant").setOrigin(0.5, 1).setScale(0.9).setAngle(-12).setAlpha(0);
+    const boss = this.add.image(1400, 900, "boss-combat", 3).setOrigin(0.5, 1).setScale(1.1).setAngle(-12).setAlpha(0);
     this.tweens.add({ targets: boss, alpha: 0.9, duration: 2500, delay: 1500 });
     const menace = texte(this, L_ECRAN / 2, 560, "Le Grand Éteigneur est vaincu… pour cette année !\nMerci d'avoir rendu la Lumière à Givrebourg.", 32, "#C9B8FF").setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: menace, alpha: 1, duration: 1500, delay: 2500 });
@@ -3229,7 +4727,7 @@ const config = {
     default: "arcade",
     arcade: { gravity: { y: 2000 }, debug: false },
   },
-  scene: [Chargement, Menu, Histoire, Jeu, Boss, Fin],
+  scene: [Chargement, Menu, Histoire, Jeu, Maison, Boss, Fin],
 };
 
 window.game = new Phaser.Game(config);
