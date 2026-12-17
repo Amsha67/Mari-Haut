@@ -28,27 +28,30 @@ class NiveauScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.image("joueur", "images/joueur.png");
+
     this.load.image("ciel", "images/ciel.png");
     this.load.image("couche-lointaine", "images/couche-lointaine.png");
     this.load.image("couche-proche", "images/couche-proche.png");
     this.load.image("sol", "images/sol.png");
     this.load.image("terre", "images/terre.png");
     this.load.image("plateforme", "images/plateforme.png");
+    // Planches d'animation : Phaser découpe en cases de frameWidth x frameHeight
+    this.load.spritesheet("joueur", "images/heros-idle-saut.png", { frameWidth: 56, frameHeight: 56 });
+    this.load.spritesheet("joueur-course", "images/heros-course.png", { frameWidth: 56, frameHeight: 56 });
+    this.load.spritesheet("ennemi", "images/robot-marche.png", { frameWidth: 56, frameHeight: 56 });
+    this.load.spritesheet("piece", "images/eclat-anim.png", { frameWidth: 32, frameHeight: 32 });
+    // Pour plus tard (cheminées, ressorts, nouveaux monstres)
+    this.load.spritesheet("cheminee", "images/cheminee-anim.png", { frameWidth: 64, frameHeight: 128 });
+    this.load.spritesheet("ressort", "images/ressort-anim.png", { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet("bonhomme", "images/bonhomme-lancer.png", { frameWidth: 64, frameHeight: 80 });
+    this.load.spritesheet("lutin", "images/lutin-anim.png", { frameWidth: 56, frameHeight: 56 });
+    this.load.spritesheet("corbeau", "images/corbeau-vol.png", { frameWidth: 64, frameHeight: 64 });
   }
 
   // Visuels pas encore remplacés par une image (en attendant Gemini)
   creerTextures() {
     const g = this.add.graphics();
 
-    g.fillStyle(0xfacc15).fillCircle(16, 16, 16);
-    g.generateTexture("piece", 32, 32);
-    g.clear();
-
-    g.fillStyle(0x7c2d12).fillRect(0, 12, 56, 44);
-    g.fillStyle(0xffffff).fillRect(10, 20, 12, 12).fillRect(34, 20, 12, 12);
-    g.generateTexture("ennemi", 56, 56);
-    g.clear();
 
     g.fillStyle(0xffffff).fillRect(0, 0, 8, 192);
     g.fillStyle(0x22c55e).fillTriangle(8, 0, 72, 24, 8, 48);
@@ -57,6 +60,11 @@ class NiveauScene extends Phaser.Scene {
   }
 
   create() {
+    this.anims.create({ key: "attente", frames: this.anims.generateFrameNumbers("joueur", { start: 0, end: 1 }), frameRate: 3, repeat: -1 });
+    this.anims.create({ key: "saut", frames: this.anims.generateFrameNumbers("joueur", { start: 2, end: 3 }), frameRate: 6, repeat: 0 });
+    this.anims.create({ key: "course", frames: this.anims.generateFrameNumbers("joueur-course", { start: 0, end: 5 }), frameRate: 12, repeat: -1 });
+    this.anims.create({ key: "robot", frames: this.anims.generateFrameNumbers("ennemi", { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
+    this.anims.create({ key: "eclat", frames: this.anims.generateFrameNumbers("piece", { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
     this.score = 0;
     this.finie = false;
     this.creerTextures();
@@ -84,8 +92,8 @@ class NiveauScene extends Phaser.Scene {
 
         if (car === "#") this.sol.create(x, y, dessus === "#" ? "terre" : "sol");
         if (car === "=") this.sol.create(x, y - 20, "plateforme");
-        if (car === "o") this.pieces.create(x, y, "piece");
-        if (car === "E") this.ennemis.create(x, y, "ennemi");
+        if (car === "o") this.pieces.create(x, y, "piece").play("eclat");
+        if (car === "E") this.ennemis.create(x, y, "ennemi").play("robot");
         if (car === "P") depart = { x, y };
         if (car === "F") this.drapeau = this.physics.add.staticImage(x, y - 64, "drapeau");
       });
@@ -175,6 +183,14 @@ class NiveauScene extends Phaser.Scene {
 
     const auSol = this.joueur.body.blocked.down;
     if (this.touches.up.isDown && auSol) this.joueur.setVelocityY(-1040);
+
+    if (!auSol) this.joueur.play("saut", true);
+    else if (this.joueur.body.velocity.x !== 0) this.joueur.play("course", true);
+    else this.joueur.play("attente", true);
+
+    // Le héros est dessiné tourné vers la droite : on le retourne quand il va à gauche
+    if (this.joueur.body.velocity.x < 0) this.joueur.setFlipX(true);
+    if (this.joueur.body.velocity.x > 0) this.joueur.setFlipX(false);
 
     this.ennemis.children.iterate((ennemi) => this.patrouiller(ennemi));
 
