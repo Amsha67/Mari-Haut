@@ -69,6 +69,163 @@ function ajouterCoffres(carteOrigine) {
   return carte.map((l) => l.join(""));
 }
 
+// Pouvoirs à trouver dans l'atelier secret (gardés pour toute la partie)
+const RELIQUES = [
+  { cle: "bottes", nom: "Bottes de givre", texte: "DOUBLE SAUT : appuie encore\nsur Saut quand tu es en l'air !" },
+  { cle: "bouclier", nom: "Bouclier de Lumière", texte: "Il te protège d'un coup.\nIl se recharge à chaque cheminée." },
+  { cle: "aimant", nom: "Aimant à éclats", texte: "Les éclats proches\nvolent tout seuls vers toi !" },
+  { cle: "bonnet", nom: "Bonnet doré", texte: "6 bonnets au maximum,\net tous tes bonnets rendus !" },
+];
+const viesMax = (scene) => (scene.registry.get("pouvoir-bonnet") ? 6 : 5);
+
+// ---------- Personnages et quêtes ----------
+// position = fraction de la largeur du niveau ; objets = fractions où l'on trouve les objets de quête
+const QUETES = {
+  0: {
+    id: "lampiste", pnj: "Le vieux Lampiste", image: "pnj-lampiste", position: 0.12, objet: "objet-lanterne", nomObjet: "lanternes", objets: [0.16, 0.26, 0.36],
+    debut: [
+      "Ah, un petit porteur de Lumière ! Bonsoir, bonsoir…",
+      "Le Grand Éteigneur est passé cette nuit. Il a soufflé mes réverbères…",
+      "…et le vent a emporté mes 3 lanternes sur les toits du bourg !",
+      "Si tu me les ramènes, je te donnerai ma vieille carte de Givrebourg.",
+    ],
+    rappel: (n, t) => [`Tu as trouvé ${n} lanterne${n > 1 ? "s" : ""} sur ${t}. Il en manque ${t - n} !`, "Regarde bien en hauteur, sur les toits."],
+    fin: [
+      "Mes 3 lanternes ! Merci, merci !",
+      "Tiens, voici ma carte de Givrebourg. Ouvre-la avec [Échap].",
+      "Et prends ce bonnet bien chaud, la route est longue.",
+    ],
+    recompense: "carte",
+  },
+  1: {
+    id: "lina", pnj: "Lina", image: "pnj-lina", position: 0.36, objet: "objet-patins", nomObjet: "patins", objets: [0.66],
+    debut: [
+      "Bouh… Je ne peux plus patiner…",
+      "Le lac a gelé d'un coup quand la Lumière s'est éteinte.",
+      "Mes patins sont restés de l'autre côté ! Tu peux me les rapporter ?",
+      "Attention à l'eau : saute sur les poissons de Lumière, ils t'aideront.",
+    ],
+    rappel: () => ["Mes patins sont de l'autre côté du lac…", "Les poissons de Lumière peuvent te faire rebondir !"],
+    fin: [
+      "Mes patins !! Tu es le meilleur !",
+      "Tiens, je les ai trouvés en patinant : des éclats de Lumière.",
+      "Et un bonnet de laine, tricoté par ma grand-mère !",
+    ],
+    recompense: "eclats",
+  },
+  3: {
+    id: "facteur", pnj: "Le facteur", image: "pnj-facteur", position: 0.1, objet: "objet-lettre", nomObjet: "lettres", objets: [0.22, 0.4, 0.58],
+    debut: [
+      "Ah ! Bonsoir, petit ! Quelle nuit, quelle nuit…",
+      "Le Grand Éteigneur a soufflé si fort que mon sac s'est ouvert !",
+      "3 lettres d'enfants pour le Père Noël se sont envolées sur la place.",
+      "Tu peux me les rapporter ? Sans elles, pas de cadeaux pour eux !",
+    ],
+    rappel: (n, t) => [`Tu as ${n} lettre${n > 1 ? "s" : ""} sur ${t}. Encore ${t - n} à trouver !`, "Le vent les a sûrement posées en hauteur."],
+    fin: [
+      "Les 3 lettres ! Elles partiront ce soir, promis !",
+      "Pour te remercier, voici des éclats de Lumière que j'ai ramassés en tournée.",
+      "Et un bonnet bien chaud pour affronter le Grand Éteigneur.",
+    ],
+    recompense: "eclats",
+  },
+};
+const LIEUX_CARTE = [
+  { nom: "Le village endormi", x: 0.16, y: 0.78, niveau: 0 },
+  { nom: "La steppe gelée", x: 0.36, y: 0.56, niveau: 1 },
+  { nom: "Les falaises du vent", x: 0.56, y: 0.7, niveau: 2 },
+  { nom: "La place du grand sapin", x: 0.76, y: 0.5, niveau: 3 },
+  { nom: "L'atelier secret", x: 0.46, y: 0.9, secret: true },
+  { nom: "La tour du Grand Éteigneur", x: 0.88, y: 0.18, niveau: 4 },
+];
+
+function texturesPnj(scene) {
+  const toile = (cle, l, h, dessin) => { if (scene.textures.exists(cle)) return; const t = scene.textures.createCanvas(cle, l, h); dessin(t.getContext()); t.refresh(); };
+  const ombre = "#140f22", liseré = "#F5C46B";
+  const corps = (c, x, y, l, h) => { c.fillStyle = ombre; c.beginPath(); c.moveTo(x - l / 2, y + h); c.lineTo(x - l / 3, y); c.lineTo(x + l / 3, y); c.lineTo(x + l / 2, y + h); c.fill(); };
+  const tete = (c, x, y, r) => { c.fillStyle = ombre; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+  toile("pnj-lampiste", 110, 150, (c) => {
+    corps(c, 50, 50, 54, 96); tete(c, 50, 38, 14);
+    c.fillStyle = "#d8dcee"; c.beginPath(); c.moveTo(40, 44); c.lineTo(60, 44); c.lineTo(50, 74); c.fill(); // barbe
+    c.fillStyle = "#7a2a2a"; c.beginPath(); c.moveTo(36, 32); c.lineTo(50, 10); c.lineTo(64, 32); c.fill(); // bonnet
+    c.strokeStyle = "#3a3050"; c.lineWidth = 4; c.beginPath(); c.moveTo(86, 146); c.lineTo(86, 14); c.lineTo(100, 8); c.stroke(); // perche
+    c.fillStyle = liseré; c.fillRect(96, 10, 8, 10);
+  });
+  toile("pnj-lina", 80, 110, (c) => {
+    corps(c, 40, 44, 40, 56); tete(c, 40, 32, 13);
+    c.fillStyle = "#7ab8e8"; c.beginPath(); c.arc(40, 26, 13, Math.PI, 0); c.fill(); c.beginPath(); c.arc(40, 11, 5, 0, Math.PI * 2); c.fill(); // bonnet
+    c.fillRect(24, 44, 32, 7); c.fillRect(48, 44, 8, 22); // écharpe
+    c.fillStyle = ombre; c.fillRect(30, 98, 8, 8); c.fillRect(44, 98, 8, 8);
+  });
+  toile("pnj-facteur", 100, 140, (c) => {
+    corps(c, 50, 50, 64, 86); tete(c, 50, 38, 15);
+    c.fillStyle = "#2a4a3a"; c.fillRect(34, 22, 32, 8); c.fillRect(30, 28, 40, 4);
+    c.fillStyle = "#5a3a2a"; c.fillRect(56, 80, 30, 26);
+    c.fillStyle = "#d8dcee"; c.fillRect(62, 74, 14, 10);
+  });
+  toile("objet-lanterne", 48, 56, (c) => {
+    c.fillStyle = "#2a2140"; c.fillRect(14, 8, 20, 6); c.fillRect(12, 44, 24, 6); c.fillRect(22, 0, 4, 10);
+    c.fillStyle = "#ffcf70"; c.fillRect(16, 14, 16, 30);
+    c.strokeStyle = "#2a2140"; c.lineWidth = 3; c.strokeRect(16, 14, 16, 30); c.beginPath(); c.moveTo(24, 14); c.lineTo(24, 44); c.stroke();
+  });
+  toile("objet-patins", 64, 48, (c) => {
+    c.fillStyle = "#7ab8e8"; c.fillRect(8, 10, 16, 22); c.fillRect(8, 26, 24, 8); c.fillRect(34, 10, 16, 22); c.fillRect(34, 26, 24, 8);
+    c.fillStyle = "#d8dcee"; c.fillRect(4, 38, 30, 4); c.fillRect(30, 38, 30, 4);
+  });
+  toile("objet-lettre", 56, 40, (c) => {
+    c.fillStyle = "#d8dcee"; c.fillRect(4, 4, 48, 32); c.fillStyle = "#F5C46B"; c.beginPath(); c.arc(28, 20, 7, 0, Math.PI * 2); c.fill();
+  });
+  toile("objet-carte", 56, 48, (c) => {
+    c.fillStyle = "#e8dcc0"; c.fillRect(6, 8, 44, 32); c.fillStyle = "#b83a3a"; c.fillRect(24, 6, 6, 36);
+    c.strokeStyle = "#8a6a3a"; c.lineWidth = 2; c.beginPath(); c.moveTo(10, 30); c.lineTo(20, 20); c.lineTo(34, 28); c.lineTo(46, 14); c.stroke();
+  });
+}
+
+// Icônes des reliques dessinées par le code (en attendant les images Gemini)
+function texturesReliques(scene) {
+  const toile = (cle, dessin) => {
+    if (scene.textures.exists(cle)) return;
+    const t = scene.textures.createCanvas(cle, 64, 64);
+    dessin(t.getContext());
+    t.refresh();
+  };
+  toile("relique-bottes", (c) => {
+    c.fillStyle = "#2a2140";
+    c.fillRect(14, 18, 12, 28); c.fillRect(14, 40, 20, 10);
+    c.fillRect(36, 18, 12, 28); c.fillRect(36, 40, 20, 10);
+    c.fillStyle = "#d8ecff";
+    [[12, 22], [34, 22]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x - 10, y - 8); c.lineTo(x - 6, y + 2); c.lineTo(x - 12, y + 4); c.lineTo(x, y + 10); c.fill(); });
+    c.fillStyle = "#F5C46B"; c.fillRect(14, 18, 12, 4); c.fillRect(36, 18, 12, 4);
+  });
+  toile("relique-bouclier", (c) => {
+    c.fillStyle = "#F5C46B"; c.beginPath(); c.arc(32, 32, 24, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#8a5a1a"; c.beginPath(); c.arc(32, 32, 18, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#FFE7A0"; c.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 6 : 14, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(32 + r * Math.cos(a), 32 + r * Math.sin(a)); }
+    c.fill();
+  });
+  toile("relique-aimant", (c) => {
+    c.lineWidth = 12; c.strokeStyle = "#b83a3a"; c.beginPath(); c.arc(32, 30, 16, Math.PI, 0); c.stroke();
+    c.beginPath(); c.moveTo(16, 30); c.lineTo(16, 46); c.moveTo(48, 30); c.lineTo(48, 46); c.stroke();
+    c.fillStyle = "#d8ecff"; c.fillRect(10, 42, 12, 8); c.fillRect(42, 42, 12, 8);
+    c.fillStyle = "#F5C46B";[[8, 12], [56, 10], [32, 6]].forEach(([x, y]) => c.fillRect(x - 2, y - 2, 4, 4));
+  });
+}
+
+// Copie floue d'une image (calculée une fois, gardée dans le cache des textures)
+function texFloue(scene, cle, frame) {
+  const nom = cle + "-flou";
+  if (scene.textures.exists(nom)) return nom;
+  if (!scene.textures.exists(cle)) return null;
+  const f = scene.textures.getFrame(cle, frame);
+  const t = scene.textures.createCanvas(nom, f.cutWidth + 48, f.cutHeight + 48);
+  const ctx = t.getContext();
+  ctx.filter = "blur(5px)";
+  ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 24, 24, f.cutWidth, f.cutHeight);
+  t.refresh();
+  return nom;
+}
+
 const NIVEAUX = [
   {
     nom: "Le village endormi",
@@ -84,6 +241,18 @@ const NIVEAUX = [
       2: "Saute, puis [↓] en l'air :\nSAUT PIQUÉ !",
       3: "Ramasse autant d'éclats que le nombre\nau-dessus de la cheminée, puis saut piqué dedans !",
     },
+    // Passage contemplatif : le village vu de la colline, en 3 calques
+    panoramas: [{
+      de: 44, a: 66, zoom: 0.84, couches: [
+        { cle: "vista-village-a", y: -40, origineY: 0, amplitude: 500 },
+        { cle: "vista-village-b", y: H_ECRAN + 170, origineY: 1, amplitude: 800, echelle: 0.95, monte: 40 },
+        { cle: "vista-village-c", y: H_ECRAN + 250, origineY: 1, amplitude: 1000, echelle: 1, monte: 60 },
+      ], texte: [
+        "Givrebourg dort au fond de la vallée.",
+        "Autrefois, chaque fenêtre brillait comme une étoile.",
+        "Ce soir, c'est toi qui vas les rallumer.",
+      ]
+    }],
     carte: [
       "                                                                                                                ",
       "                                                                                                                ",
@@ -95,9 +264,9 @@ const NIVEAUX = [
       "         ooo                  ooo       ^^^                              C                   ^^^                ",
       "     1   ^^^      oooo     2  ^^^      ^^^^^                    ooooo   ^^^                 ^^^^^ ---           ",
       "        ^^^^^     ====       ^^^^^      !k!        ooo          =====  ^^^^^     oooo        |f|                ",
-      "         |f|  oJ              |f|    C  !!!  E                        ^^^^^^^             E  |d|         F      ",
+      "         |f|  oJ              |f|    C  !!!                           ^^^^^^^             E  |d|         F      ",
       "   P     |d| o###     E       |d|  ############ Y        q             |f|f|             ####################   ",
-      "#########################   #######################   #####   E        f|d|f  ###    ###########################",
+      "#########################   #######################   #####            f|d|f  ###    ###########################",
       "#########################www#######################   ###########################wwww###########################",
     ],
   },
@@ -152,6 +321,18 @@ const NIVEAUX = [
       milieu: { cle: "plan-ponts", bas: 870, echelle: 0.88, vitesse: 0.45 },
       proche: { cle: "plan-poteaux", bas: 930, echelle: 0.8, vitesse: 0.62 },
     },
+    // Passage contemplatif : la vue du sommet, en 3 calques (fond lointain, falaises sculptées, bord du sommet)
+    panoramas: [{
+      de: 50, a: 76, zoom: 0.84, couches: [
+        { cle: "vista-falaises-a", y: -40, origineY: 0, amplitude: 500 },
+        { cle: "vista-falaises-b", y: H_ECRAN + 150, origineY: 1, amplitude: 800, echelle: 0.95, monte: 40 },
+        { cle: "vista-falaises-c", y: H_ECRAN + 260, origineY: 1, amplitude: 1000, echelle: 1, monte: 60 },
+      ], texte: [
+        "Tout là-haut, le vent se tait enfin.",
+        "Les anciens ont taillé des forteresses dans la montagne.",
+        "Quelque part, dans la plus haute tour, brille une lueur violette…",
+      ]
+    }],
     aides: {
       1: "Les corbeaux de suie gardent le ciel.\nSaute-leur dessus !",
       2: "Monte sur le traîneau !",
@@ -163,7 +344,7 @@ const NIVEAUX = [
       "                                                                                                                                                        ",
       "                                                              ooo                                                                                       ",
       "               oooooo  2                                                                             V                          C                       ",
-      "         1                                      C        V                                C                     oooooo         ^^^                      ",
+      "         1                                      C                                         C                     oooooo         ^^^                      ",
       "              V                         V      ^^^                                    V  ^^^                                  ^^^^^     V               ",
       "                      ooooooo                 ^^^^^   ooooooo                           ^^^^^     ooooooo           oooo     ^^^^^^^      ---           ",
       "                                             ^^^^^^^                                   ^^^^^^^                      ====      |f|f|                     ",
@@ -186,6 +367,18 @@ const NIVEAUX = [
       proche: { cle: "plan-marche", bas: 920, echelle: 0.8, vitesse: 0.6 },
     },
     aides: {},
+    // Passage contemplatif : le cœur du bourg vu depuis les toits, en 3 calques
+    panoramas: [{
+      de: 50, a: 72, zoom: 0.84, couches: [
+        { cle: "vista-place-a", y: -40, origineY: 0, amplitude: 500 },
+        { cle: "vista-place-b", y: H_ECRAN + 170, origineY: 1, amplitude: 800, echelle: 0.95, monte: 40 },
+        { cle: "vista-place-c", y: H_ECRAN + 250, origineY: 1, amplitude: 1000, echelle: 1, monte: 60 },
+      ], texte: [
+        "Voici la grande place, où tout a commencé.",
+        "Le vieux sapin attend sa lumière depuis des jours.",
+        "Là-haut, la tour du Grand Éteigneur te regarde venir…",
+      ]
+    }],
     carte: [
       "                                                                                                                                                                            ",
       "                                                                                                                                                                            ",
@@ -193,12 +386,12 @@ const NIVEAUX = [
       "                                                                        oo                                                                                                  ",
       "                                                                                                                                                       V                    ",
       "                                oooooo                                  ##                                V                                                                 ",
-      "             V                                              V           ##                  V                                       C            C           ^^^            ",
+      "             V                                                          ##                  V                                       C            C           ^^^            ",
       "                                                C                       ##                                                         ^^^         ####         ^^^^^           ",
       "                                               ###       ooooooo        ##                            ooooooooo             ooooo ^^^^^        ####          !k!            ",
       "                                               ###                      ##                                                  -----^^^^^^^       ####   E   L  !!!            ",
       "            E           oLooJo                 ###      T               ## GGGGG           q  B      T                  L         |f|f|   B    #### ##############    F     ",
-      "   P     #####        oo~~~~~~oEo         B #######  E             Y R  ##  o ooo C     L ~~~~~~~ q                 E #####   E   f|d|f  ###############################    ",
+      "   P     #####        oo~~~~~~oEo         B #######                Y R  ##  o ooo C     L ~~~~~~~ q                 E #####   E   f|d|f  ###############################    ",
       "#################   ~~~~######~~~~~    #################          #################   ~~~~#######~~~~           ############################################################",
       "#################www###############    #################wwwwwwwwww#################   ###############wwwwwwwwwww############################################################",
     ],
@@ -789,7 +982,25 @@ class Chargement extends Phaser.Scene {
     this.load.spritesheet("heros-victoire", "images/heros-victoire.png", { frameWidth: 75, frameHeight: 125 });
     this.load.spritesheet("poissons", "images/poissons.png", { frameWidth: 140, frameHeight: 110 });
     this.load.image("fond-lac-vista", "images/fond-lac-vista.jpg");
+    // Images Gemini du 18/12 midi : personnages, objets de quête, reliques, vue du sommet des falaises
+    this.load.spritesheet("pnj-lampiste", "images/pnj-lampiste.png", { frameWidth: 142, frameHeight: 185 });
+    this.load.spritesheet("pnj-facteur", "images/pnj-facteur.png", { frameWidth: 108, frameHeight: 180 });
+    this.load.spritesheet("pnj-lina", "images/pnj-lina.png", { frameWidth: 96, frameHeight: 138 });
+    ["lanterne", "patins", "lettre", "carte"].forEach((o) => this.load.image("objet-" + o, "images/objet-" + o + ".png"));
+    ["bottes", "bouclier", "aimant", "bonnet"].forEach((r) => {
+      this.load.image("relique-" + r, "images/relique-" + r + ".png");
+      this.load.image("relique-" + r + "-socle", "images/relique-" + r + "-socle.png");
+    });
+    this.load.image("vista-falaises-a", "images/vista-falaises-a.jpg");
+    this.load.image("vista-falaises-b", "images/vista-falaises-b.png");
+    this.load.image("vista-falaises-c", "images/vista-falaises-c.png");
+    ["village", "place"].forEach((v) => {
+      this.load.image("vista-" + v + "-a", "images/vista-" + v + "-a.jpg");
+      this.load.image("vista-" + v + "-b", "images/vista-" + v + "-b.png");
+      this.load.image("vista-" + v + "-c", "images/vista-" + v + "-c.png");
+    });
     this.load.image("poisson-seul", "images/poisson-seul.png");
+    this.load.image("carte-monde", "images/carte-monde.jpg");
     this.load.spritesheet("kit-toit", "images/kit-toit.png", { frameWidth: 80, frameHeight: 80 });
     this.load.spritesheet("kit-mur", "images/kit-mur.png", { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet("kit-balcon", "images/kit-balcon.png", { frameWidth: 80, frameHeight: 80 });
@@ -1323,7 +1534,7 @@ class Histoire extends Phaser.Scene {
     if (this.fini) return;
     this.fini = true;
     this.cameras.main.fadeOut(500, 0, 0, 0);
-    this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("jeu", { niveau: 0, vies: 3, score: 0 }));
+    this.cameras.main.once("camerafadeoutcomplete", () => (["secret-vu", "carte", ...RELIQUES.map((r) => "pouvoir-" + r.cle), ...Object.values(QUETES).map((q) => "quete-" + q.id), ...[0, 1, 2, 3].map((n) => "niveau-fini-" + n), "bouclier-temp", "boussole"].forEach((k) => this.registry.remove(k)), this.scene.start("jeu", { niveau: 0, vies: 3, score: 0 })));
   }
 }
 
@@ -1341,6 +1552,7 @@ class Jeu extends Phaser.Scene {
     this.vies = data.vies || 3;
     this.scoreDepart = data.score || 0;
     this.score = this.scoreDepart;
+    this.lumiereDepart = data.lumiere || 0; // la Lumière gardée d'un niveau à l'autre
   }
 
   create() {
@@ -1372,6 +1584,23 @@ class Jeu extends Phaser.Scene {
     this.creerCollisions();
     this.creerEffets();
     this.creerInterface();
+    // Pouvoirs gagnés dans l'atelier secret
+    this.bouclierPret = !!this.registry.get("pouvoir-bouclier");
+    this.anneauBouclier = this.add.circle(0, 0, 38).setStrokeStyle(4, 0xffd27a, 0.9).setDepth(21).setAlpha(this.bouclierPret ? 0.8 : 0);
+    this.doubleFait = false;
+    this.poserReliques();
+    this.afficherPouvoirs();
+    this.enDialogue = false;
+    this.poserQuete();
+    this.poserPonts();
+    this.creerObscurite();
+    // Achats de la boutique pour ce niveau
+    if (this.registry.get("bouclier-temp")) { this.registry.remove("bouclier-temp"); this.bouclierPret = true; this.anneauBouclier.setAlpha(0.8); }
+    this.fleche = null;
+    if (this.registry.get("boussole") && !this.secret) {
+      this.registry.remove("boussole");
+      this.fleche = texte(this, 0, 0, "➜", 40, OR, POLICE_TITRE).setOrigin(0.5).setDepth(31);
+    }
     this.creerTouches();
     this.appliquerChaleur(0);
     this.afficherTitreNiveau();
@@ -1379,6 +1608,8 @@ class Jeu extends Phaser.Scene {
 
     this.cameras.main.fadeIn(500);
     this.preparerPanoramas();
+    // Les milliers de traits des bords de falaise sont figés une fois pour toutes dans des images
+    if (this.grapheFalaises && this.grapheFalaises.active) this.cuireGraphics(this.grapheFalaises, 9 * CASE - 40, this.hauteur + 80);
   }
 
   // ---------- Passages contemplatifs : la caméra recule pour montrer le grand décor ----------
@@ -1410,13 +1641,23 @@ class Jeu extends Phaser.Scene {
     }
     // Bandes noires de cinéma (interface)
     // Paysage peint du passage contemplatif (invisible tant qu'on n'y est pas)
-    this.vista = null;
-    const zv = this.def.panoramas.find((z) => z.vista);
-    if (zv && this.textures.exists(zv.vista)) {
+    this.vistas = [];
+    const zv = this.def.panoramas.find((z) => z.vista || z.couches);
+    if (zv) {
       this.vistaZone = zv;
-      this.vista = this.add.image(1300, -30, zv.vista).setOrigin(0.5, 0).setScrollFactor(0).setDepth(-9.75).setAlpha(0);
-      if (this.fond) this.vista.setTint(this.fond.tintTopLeft);
+      // Un seul grand paysage (lac), ou plusieurs calques qui glissent à des vitesses différentes (falaises)
+      const couches = zv.couches || [{ cle: zv.vista, y: -30, origineY: 0, amplitude: 800, centre: 1300 }];
+      couches.forEach((c, i) => {
+        if (!this.textures.exists(c.cle)) return;
+        const im = this.add.image(c.centre || L_ECRAN / 2, c.y, c.cle).setOrigin(0.5, c.origineY).setScrollFactor(0)
+          .setScale(c.echelle || 1).setDepth(zv.couches ? -6.9 + i * 0.03 : -9.75).setAlpha(0);
+        im.setData("couche", c);
+        // Les calques passent devant le ciel et les plans lointains du niveau (au-dessus de la brume du fond)
+        if (this.fond && !zv.couches) im.setTint(this.fond.tintTopLeft);
+        this.vistas.push(im);
+      });
     }
+    this.vista = this.vistas[0] || null;
     // Poissons de lumière sous la glace du lac
     this.creerPoissons();
     this.bandes = [-80, H_ECRAN].map((y) => this.add.rectangle(0, y, L_ECRAN, 80, 0x07050d).setOrigin(0).setScrollFactor(0).setDepth(150).setData("y0", y));
@@ -1444,7 +1685,12 @@ class Jeu extends Phaser.Scene {
     if (this.vista && this.vista.alpha > 0 && this.vistaZone) {
       const z = this.vistaZone;
       const p = Phaser.Math.Clamp((cam.midPoint.x - z.de * CASE) / ((z.a - z.de) * CASE), -0.3, 1.3);
-      this.vista.x = 1300 - p * 800;
+      // Plus un calque est proche, plus il glisse vite : c'est ça qui donne la profondeur
+      this.vistas.forEach((v) => {
+        const c = v.getData("couche");
+        v.x = c.centre ? c.centre - p * c.amplitude : L_ECRAN / 2 + (0.5 - p) * c.amplitude;
+        if (c.monte) v.y = c.y + (1 - Phaser.Math.Clamp(p, 0, 1)) * c.monte;
+      });
     }
     const col = this.joueur.x / CASE;
     const zone = this.finie ? null : this.def.panoramas.find((z) => col >= z.de && col <= z.a);
@@ -1460,7 +1706,7 @@ class Jeu extends Phaser.Scene {
       this.tweens.add({ targets: this.elementsInterface, alpha: 0.2, duration: 800 });
       cam.setFollowOffset(-120, -10);
       // Le grand paysage peint (cascade gelée, aurore, village au loin) apparaît derrière le monde
-      if (this.vista) { this.tweens.killTweensOf(this.vista); this.tweens.add({ targets: this.vista, alpha: 1, duration: 2400, ease: "Sine.easeInOut" }); }
+      if (this.vistas.length) { this.tweens.killTweensOf(this.vistas); this.tweens.add({ targets: this.vistas, alpha: 1, duration: 2400, ease: "Sine.easeInOut" }); }
       if (zone.texte) this.textePanorama(zone.texte);
       this.animerPanorama(zone);
     } else if (!zone && this.panoActif) {
@@ -1469,7 +1715,7 @@ class Jeu extends Phaser.Scene {
         if (t === 1 && !this.panoActif) cam.setBounds(0, 0, this.largeur, this.hauteur);
       });
       cam.setFollowOffset(0, 0);
-      if (this.vista) { this.tweens.killTweensOf(this.vista); this.tweens.add({ targets: this.vista, alpha: 0, duration: 2000, ease: "Sine.easeInOut" }); }
+      if (this.vistas.length) { this.tweens.killTweensOf(this.vistas); this.tweens.add({ targets: this.vistas, alpha: 0, duration: 2000, ease: "Sine.easeInOut" }); }
       (this.textesPano || []).filter((t) => t.active).forEach((t) => { this.tweens.killTweensOf(t); this.tweens.add({ targets: t, alpha: 0, duration: 500, onComplete: () => t.destroy() }); });
       this.textesPano = [];
       this.bandes.forEach((b) => this.tweens.add({ targets: b, y: b.getData("y0"), duration: 900, ease: "Sine.easeInOut" }));
@@ -1996,6 +2242,7 @@ class Jeu extends Phaser.Scene {
 
     // 2) Bords de falaise : chapeau de neige qui déborde + glaçons qui pendent
     const g = this.add.graphics().setDepth(2);
+    this.grapheFalaises = g;
     for (let r = 9; r < H; r++) {
       for (let col = 0; col < W; col++) {
         if (!solide(r, col)) continue;
@@ -2083,6 +2330,18 @@ class Jeu extends Phaser.Scene {
     const est = (r, c) => (this.carte[r] || "")[c] === "^";
     const habillees = this.habillerMaisons();
     this.casesHabillees = habillees;
+    // Cheminées peintes : on cache la cheminée du jeu, sa zone de livraison se pose sur la bouche du dessin
+    this.cheminees.getChildren().forEach((c) => {
+      const m = c.getData("maison");
+      if (!m || !m.bouche) return;
+      c.setVisible(false);
+      const haut = c.y - c.displayHeight * c.originY;
+      c.body.setSize(60, 70).setOffset(2, m.bouche.y - 8 - haut);
+      // une braise qui couve dans la cheminée éteinte
+      const braise = this.add.image(m.bouche.x, m.bouche.y + 6, "lueur").setTint(0xff9a4a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.12).setAlpha(0.35).setDepth(-1.5);
+      this.tweens.add({ targets: braise, alpha: 0.15, duration: 900, yoyo: true, repeat: -1 });
+      c.setData("braise", braise);
+    });
     this.toits.forEach(({ col, rang }) => {
       if (habillees.has(rang + "," + col)) return;
       const x = col * CASE + CASE / 2;
@@ -2191,6 +2450,7 @@ class Jeu extends Phaser.Scene {
       let e, ancreX, mx;
       if (chem) {
         const hautChem = chem.rang * CASE - 30; // haut de la cheminée du jeu
+        chem.bouche = { x: chem.x, y: hautChem }; // la cheminée peinte devient la vraie
         e = (solY - hautChem) / (d.sol - d.haut);
         ancreX = d.cx;
         mx = chem.x;
@@ -2276,7 +2536,7 @@ class Jeu extends Phaser.Scene {
   }
 
   lancerRafale() {
-    if (this.finie || this.enPause) return;
+    if (this.finie || this.enPause || this.panoActif) return;
     this.bulle(L_ECRAN / 2 + this.cameras.main.scrollX, 200, "← Rafale !", 40, CREME);
     this.time.delayedCall(700, () => {
       if (this.finie) return;
@@ -2377,6 +2637,8 @@ class Jeu extends Phaser.Scene {
 
   majOmbre(delta) {
     if (!this.ombre || !this.ombreActive) return;
+    // Pendant la vue contemplative, l'ombre recule : on peut regarder le paysage tranquille
+    if (this.panoActif) { this.ombre.x -= 120 * (delta / 1000); return; }
     this.ombre.x += 80 * (delta / 1000);
     // Elle ne traîne jamais trop loin : elle rattrape le joueur s'il a beaucoup d'avance
     this.ombre.x = Math.max(this.ombre.x, this.joueur.x - 2200);
@@ -2443,7 +2705,9 @@ class Jeu extends Phaser.Scene {
       else if (choix < 0.8) o = this.add.image(x, 960, "cheminee", 0).setScale(alea(220, 300) / 100).setAngle(alea(-8, 8));
       else o = this.add.image(x, 1000, "maison", 0).setScale(alea(110, 140) / 100);
       o.setOrigin(0.5, 1).setScrollFactor(1.35).setDepth(45).setTint(0x0a0714).setAlpha(0.96);
-      if (o.preFX) o.preFX.addBlur(0, 1, 1, 1.4);
+      // Flou calculé une seule fois dans une texture (un flou en direct sur une si grande image fait laguer)
+      const flou = texFloue(this, o.texture.key, 0);
+      if (flou) o.setTexture(flou).setOrigin(0.5, (o.originY * o.height + 24) / (o.height + 48));
     }
   }
 
@@ -2538,12 +2802,17 @@ class Jeu extends Phaser.Scene {
   // Contour lumineux (seulement en WebGL) pour que les personnages ressortent du décor
   contour(objet, couleur, force = 4) {
     // Contour fin et doux : juste assez pour détacher le personnage du décor
-    if (objet.preFX) objet.preFX.addGlow(couleur, force * 0.55, 0, false, 0.1, 10);
+    if (objet.preFX && !this.registry.get("qualite-basse")) {
+      objet.preFX.addGlow(couleur, force * 0.55, 0, false, 0.1, 10);
+      // Un contour coûte cher (une passe de rendu par objet) : on ne le calcule que près de l'écran
+      (this.objetsFX = this.objetsFX || []).push(objet);
+    }
     return objet;
   }
 
   // ---------- Lecture de la carte ----------
   creerNiveau() {
+    this.objetsFX = [];
     this.physics.world.setBounds(0, 0, this.largeur, this.hauteur + 600);
     this.physics.world.setBoundsCollision(true, true, false, false);
 
@@ -2904,7 +3173,7 @@ class Jeu extends Phaser.Scene {
   // ---------- Héros ----------
   creerJoueur() {
     // Halo de la Lumière que le héros transporte : il grandit avec les éclats ramassés
-    this.lumierePortee = 0;
+    this.lumierePortee = this.lumiereDepart || 0;
     this.aura = this.add.image(0, 0, "lueur").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc860).setDepth(19.5).setAlpha(0);
     this.joueur = this.physics.add.sprite(this.depart.x, this.depart.y, "joueur", 0).setDepth(20);
     this.joueur.body.setSize(28, 48).setOffset(14, 7);
@@ -3003,7 +3272,8 @@ class Jeu extends Phaser.Scene {
     this.iconesVies = [0, 1, 2].map((i) => hud(this.add.image(44 + i * 52, 42, "icones", 0)));
     this.texteViesBonus = hud(texte(this, 176, 42, "", 26, OR).setOrigin(0, 0.5));
     hud(this.add.image(240, 42, "icones", 2));
-    this.texteEclats = hud(texte(this, 266, 42, "", 30).setOrigin(0, 0.5));
+    this.texteEclats = hud(texte(this, 266, 34, "", 30).setOrigin(0, 0.5));
+    this.texteEclatsTotal = hud(texte(this, 268, 66, "", 16, CREME).setOrigin(0, 0.5).setAlpha(0.75));
     hud(this.add.image(440, 42, "icones", 3));
     this.texteMaisons = hud(texte(this, 468, 42, "", 30).setOrigin(0, 0.5));
     hud(this.add.image(1150, 40, "cadeau").setScale(0.8));
@@ -3019,7 +3289,8 @@ class Jeu extends Phaser.Scene {
   majInterface() {
     this.iconesVies.forEach((ic, i) => ic.setFrame(i < this.vies ? 0 : 1).setAlpha(i < this.vies ? 1 : 0.6));
     this.texteViesBonus.setText(this.vies > 3 ? `+${this.vies - 3}` : "");
-    this.texteEclats.setText(`${this.eclats} / ${this.totalEclats}`);
+    this.texteEclats.setText(`${this.lumierePortee || 0}`);
+    if (this.texteEclatsTotal) this.texteEclatsTotal.setText(`${this.eclats} / ${this.totalEclats} trouvés`);
     this.texteMaisons.setText(`${this.maisons} / ${this.totalMaisons}`);
     this.texteCadeaux.setText(`${this.cadeauxTrouves} / ${this.totalCadeaux}`);
     this.texteScore.setText(`Score ${this.score}`);
@@ -3055,8 +3326,11 @@ class Jeu extends Phaser.Scene {
   creerTouches() {
     this.fleches = this.input.keyboard.createCursorKeys();
     this.lettres = this.input.keyboard.addKeys({ z: "Z", w: "W", q: "Q", a: "A", s: "S", d: "D" });
-    this.input.keyboard.on("keydown-ESC", () => this.basculerPause());
-    this.input.keyboard.on("keydown-P", () => this.basculerPause());
+    this.input.keyboard.on("keydown-ESC", () => (this.enDialogue ? null : this.basculerPause()));
+    this.input.keyboard.on("keydown-P", () => (this.enDialogue ? null : this.basculerPause()));
+    this.input.keyboard.on("keydown-E", () => this.interagir());
+    this.input.keyboard.on("keydown-SPACE", () => this.enDialogue && this.suiteDialogue());
+    this.input.keyboard.on("keydown-ENTER", () => this.enDialogue && this.suiteDialogue());
     this.input.keyboard.on("keydown-M", () => sons.basculerMusique());
   }
 
@@ -3066,17 +3340,83 @@ class Jeu extends Phaser.Scene {
     if (this.enPause) {
       this.physics.pause();
       this.anims.pauseAll();
-      this.ecranPause = [
-        this.add.rectangle(0, 0, L_ECRAN, H_ECRAN, 0x0d0a18, 0.7).setOrigin(0),
-        texte(this, L_ECRAN / 2, 400, "Pause", 90, OR, POLICE_TITRE).setOrigin(0.5),
-        texteTouches(this, L_ECRAN / 2, 510, "[Échap] pour reprendre", 30),
-      ];
+      this.ecranPause = this.creerMenuCarte();
       this.ecranPause.forEach((o) => o.setScrollFactor(0).setDepth(200));
     } else {
       this.physics.resume();
       this.anims.resumeAll();
       this.ecranPause.forEach((o) => o.destroy());
     }
+  }
+
+  // Menu de pause : la carte de Givrebourg (si on l'a trouvée), les quêtes et les pouvoirs
+  creerMenuCarte() {
+    texturesReliques(this);
+    const o = [this.add.rectangle(0, 0, L_ECRAN, H_ECRAN, 0x0d0a18, 0.88).setOrigin(0)];
+    o.push(texte(this, 600, 70, "Pause", 56, OR, POLICE_TITRE).setOrigin(0.5));
+    const cx = 80, cy = 130, cl = 1040, ch = 620;
+    if (this.registry.get("carte")) {
+      if (this.textures.exists("carte-monde")) o.push(this.add.image(cx, cy, "carte-monde").setOrigin(0).setDisplaySize(cl, ch));
+      else {
+        // Carte dessinée par le code en attendant l'image Gemini
+        o.push(this.add.rectangle(cx, cy, cl, ch, 0x1c1830).setOrigin(0).setStrokeStyle(3, 0xf5c46b, 0.8));
+        const g = this.add.graphics();
+        g.fillStyle(0x2a2444, 1);
+        for (let i = 0; i < 13; i++) g.fillTriangle(cx + 40 + i * 75, cy + ch - 20, cx + 75 + i * 75, cy + ch - 90 - (i % 3) * 30, cx + 110 + i * 75, cy + ch - 20);
+        o.push(g);
+      }
+      const pts = LIEUX_CARTE.map((l) => [cx + l.x * cl, cy + l.y * ch]);
+      const chemin = this.add.graphics();
+      chemin.fillStyle(0xf5c46b, 0.8);
+      [0, 1, 2, 3, 5].reduce((a, b) => {
+        const [x1, y1] = pts[a], [x2, y2] = pts[b];
+        for (let t = 0; t <= 1; t += 0.04) chemin.fillCircle(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 3);
+        return b;
+      });
+      o.push(chemin);
+      LIEUX_CARTE.forEach((l, i) => {
+        const [x, y] = pts[i];
+        const fini = l.secret ? this.registry.get("secret-vu") : this.registry.get("niveau-fini-" + l.niveau);
+        const ici = l.secret ? this.secret : !this.secret && l.niveau === this.numero;
+        const inconnu = l.secret && !this.registry.get("secret-vu") && !this.secret;
+        o.push(this.add.circle(x, y, 22, fini ? 0xf5c46b : 0x3a3050).setStrokeStyle(3, ici ? 0xffffff : 0xf5c46b));
+        o.push(texte(this, x, y, inconnu ? "?" : fini ? "★" : String(i + 1), 24, fini ? "#140f22" : CREME, POLICE_TITRE).setOrigin(0.5));
+        o.push(texte(this, x, y + 40, inconnu ? "???" : l.nom, 20, CREME, POLICE_TITRE).setOrigin(0.5));
+        if (ici) {
+          const h = this.add.image(x, y - 46, "joueur", 0).setScale(1.2);
+          this.tweens.add({ targets: h, y: y - 56, duration: 500, yoyo: true, repeat: -1 });
+          o.push(h);
+        }
+      });
+    } else {
+      o.push(this.add.rectangle(cx, cy, cl, ch, 0x1c1830, 0.9).setOrigin(0).setStrokeStyle(2, 0xf5c46b, 0.4));
+      o.push(texte(this, cx + cl / 2, cy + ch / 2 - 20, "Tu n'as pas encore la carte de Givrebourg…", 34, CREME, POLICE_TITRE).setOrigin(0.5));
+      o.push(texte(this, cx + cl / 2, cy + ch / 2 + 30, "Le vieux Lampiste, au début du village, l'a peut-être ?", 26).setOrigin(0.5));
+    }
+    // Colonne de droite : quêtes, pouvoirs
+    const x0 = 1170;
+    o.push(texte(this, x0, 150, "Quêtes", 34, OR, POLICE_TITRE));
+    let y = 200;
+    Object.values(QUETES).forEach((q) => {
+      const e = this.registry.get("quete-" + q.id) || 0;
+      if (!e) return;
+      const etat = e >= 3 ? "✓ terminée" : e === 2 ? "retourne le voir !" : `${q.nomObjet} à trouver`;
+      o.push(texte(this, x0, y, `${q.pnj} : ${etat}`, 22, e >= 3 ? "#7CFC9A" : CREME).setWordWrapWidth(380));
+      y += 60;
+    });
+    if (y === 200) { o.push(texte(this, x0, y, "Parle aux habitants ([E])", 22, CREME)); y += 60; }
+    y += 30;
+    o.push(texte(this, x0, y, "Pouvoirs", 34, OR, POLICE_TITRE));
+    y += 50;
+    const pouvoirs = RELIQUES.filter((r) => this.registry.get("pouvoir-" + r.cle));
+    if (!pouvoirs.length) o.push(texte(this, x0, y, "Cachés dans l'atelier secret…", 22, CREME));
+    pouvoirs.forEach((r) => {
+      o.push(this.add.image(x0 + 22, y + 14, r.cle === "bonnet" && !this.textures.exists("relique-bonnet") ? "icones" : "relique-" + r.cle, 0).setScale(r.cle === "bonnet" ? 0.6 : 0.6));
+      o.push(texte(this, x0 + 56, y, r.nom, 22, CREME));
+      y += 46;
+    });
+    o.push(texteTouches(this, x0 + 180, 800, "[Échap] reprendre", 26));
+    return o;
   }
 
   // ---------- Actions ----------
@@ -3166,7 +3506,7 @@ class Jeu extends Phaser.Scene {
     if (!t.active) return;
     this.fxOr.explode(40, t.x, t.y);
     t.destroy();
-    this.vies = Math.min(this.vies + 1, 5);
+    this.vies = Math.min(this.vies + 1, viesMax(this));
     this.score += 300;
     sons.jouer("victoire");
     this.cameras.main.flash(200, 255, 210, 140);
@@ -3182,7 +3522,7 @@ class Jeu extends Phaser.Scene {
     sons.jouer("livrer");
     if (this.cadeauxTrouves === this.totalCadeaux) {
       // Tous les cadeaux du niveau : un bonnet en plus, et on s'en souvient pour le passage secret
-      this.vies = Math.min(this.vies + 1, 5);
+      this.vies = Math.min(this.vies + 1, viesMax(this));
       this.registry.set(`cadeaux-niveau-${this.numero}`, true);
       sons.jouer("victoire");
       this.bulle(cadeau.x, cadeau.y - 40, this.secret || this.registry.get("secret-vu") ? "Tous les cadeaux !\nUn bonnet en plus" : "Tous les cadeaux ! Un bonnet en plus\net un passage secret à la fin du niveau !", 32);
@@ -3240,6 +3580,7 @@ class Jeu extends Phaser.Scene {
 
   livrer(cheminee) {
     cheminee.setData("livree", true);
+    if (this.registry.get("pouvoir-bouclier") && !this.bouclierPret) { this.bouclierPret = true; this.majBouclier(); }
     // La Lumière portée par le héros coule dans la cheminée
     const n = Phaser.Math.Clamp(this.lumierePortee || 0, 6, 24);
     const haut = cheminee.body.top;
@@ -3272,6 +3613,22 @@ class Jeu extends Phaser.Scene {
     cheminee.getData("fleche").destroy();
     cheminee.play("cheminee-allume");
     const maison = cheminee.getData("maison");
+    if (maison && maison.bouche) {
+      // La cheminée peinte s'embrase : lueur dorée à la bouche, puis fumée chaude qui monte
+      const { x: bx, y: by } = maison.bouche;
+      const braise = cheminee.getData("braise");
+      if (braise) { this.tweens.killTweensOf(braise); braise.destroy(); }
+      const feu = this.add.image(bx, by, "lueur").setTint(0xffc860).setBlendMode(Phaser.BlendModes.ADD).setDepth(-1.4).setScale(0.05);
+      this.tweens.add({ targets: feu, scale: 0.55, duration: 500, ease: "Back.out", onComplete: () => this.tweens.add({ targets: feu, scale: 0.42, alpha: 0.8, duration: 700, yoyo: true, repeat: -1 }) });
+      this.add.particles(bx, by - 6, "flocon", {
+        speedY: { min: -70, max: -40 }, speedX: { min: -10, max: 25 }, scale: { start: 1.6, end: 4.5 }, alpha: { start: 0.35, end: 0 },
+        tint: 0xd8cce8, lifespan: 2600, frequency: 260,
+      }).setDepth(-1.45);
+      this.add.particles(bx, by, "etincelle", {
+        speedY: { min: -160, max: -60 }, speedX: { min: -30, max: 30 }, scale: { start: 0.8, end: 0 }, tint: [0xffd27a, 0xff9a4a],
+        lifespan: 900, frequency: 140, blendMode: "ADD",
+      }).setDepth(-1.4);
+    }
     if (maison.peinte) maison.peinte.setFrame(1).setTint(0xffffff);
     if (maison.peinte) {
       // rien de plus : l'image allumée a ses propres fenêtres
@@ -3470,6 +3827,18 @@ class Jeu extends Phaser.Scene {
 
   perdreVie(chute = false) {
     if (this.finie || (this.invincible && !chute)) return;
+    // Bouclier de Lumière : il prend le coup à ta place
+    if (!chute && this.bouclierPret) {
+      this.bouclierPret = false;
+      this.majBouclier();
+      sons.jouer("atterrissage");
+      this.cameras.main.flash(150, 255, 220, 150);
+      this.bulle(this.joueur.x, this.joueur.y - 70, "Bouclier !", 30);
+      this.invincible = true;
+      this.joueur.setVelocity((this.joueur.flipX ? 1 : -1) * 300, -450);
+      this.time.delayedCall(900, () => { this.invincible = false; });
+      return;
+    }
     this.vies--;
     this.pique = false;
     sons.jouer("aie");
@@ -3515,13 +3884,14 @@ class Jeu extends Phaser.Scene {
     ];
     objets.forEach((o) => o.setScrollFactor(0).setDepth(200));
     this.time.delayedCall(600, () =>
-      this.input.keyboard.once("keydown-SPACE", () => this.scene.restart({ niveau: this.numero, vies: 3, score: this.scoreDepart }))
+      this.input.keyboard.once("keydown-SPACE", () => this.scene.restart({ niveau: this.numero, secret: this.secret, vies: 3, score: this.scoreDepart, lumiere: this.lumiereDepart }))
     );
   }
 
   finNiveau(joueur, sapin) {
     if (this.finie) return;
     this.finie = true;
+    if (!this.secret) this.registry.set("niveau-fini-" + this.numero, true);
     this.pique = false;
     joueur.setVelocity(0, 0);
     joueur.body.enable = false;
@@ -3597,20 +3967,133 @@ class Jeu extends Phaser.Scene {
         this.add.rectangle(L_ECRAN / 2, H_ECRAN / 2, 900, 520, 0x140f22, 0.92).setStrokeStyle(3, 0xf5c46b),
         texte(this, L_ECRAN / 2, 260, "Niveau terminé !", 72, OR, POLICE_TITRE).setOrigin(0.5),
         texte(this, L_ECRAN / 2, 450, lignes.join("\n"), 34).setOrigin(0.5).setLineSpacing(10),
-        texte(this, L_ECRAN / 2, 640, versSecret ? "Tous les cadeaux ! Espace : entrer dans le PASSAGE SECRET" : dernier ? "Espace pour continuer" : "Espace : niveau suivant", 30, OR).setOrigin(0.5),
+        texte(this, L_ECRAN / 2, 640, versSecret ? "Tous les cadeaux ! Espace : entrer dans l'ATELIER SECRET (des pouvoirs t'y attendent)" : dernier ? "Espace pour continuer" : "Espace : niveau suivant", 30, OR).setOrigin(0.5),
       ];
       objets.forEach((o) => o.setScrollFactor(0).setDepth(200));
-      this.input.keyboard.once("keydown-SPACE", () => {
+      const partir = () => {
         this.cameras.main.fadeOut(500, 0, 0, 0);
         this.cameras.main.once("camerafadeoutcomplete", () => {
+          const suite = { vies: this.vies, score: this.score, lumiere: this.lumierePortee || 0 };
           if (versSecret) {
             this.registry.set("secret-vu", true);
-            this.scene.start("jeu", { niveau: this.numero, secret: true, vies: this.vies, score: this.score });
-          } else if (dernier) this.scene.start("boss", { score: this.score, vies: this.vies });
-          else this.scene.start("jeu", { niveau: this.numero + 1, vies: this.vies, score: this.score });
+            this.scene.start("jeu", { ...suite, niveau: this.numero, secret: true });
+          } else if (dernier) this.scene.start("boss", suite);
+          else this.scene.start("jeu", { ...suite, niveau: this.numero + 1 });
         });
+      };
+      this.input.keyboard.once("keydown-SPACE", () => {
+        objets.forEach((o) => o.destroy());
+        this.boutique(partir);
       });
     });
+  }
+
+  // ---------- La boutique du Lampiste : entre deux niveaux, on dépense sa Lumière ----------
+  boutique(partir) {
+    texturesPnj(this);
+    texturesReliques(this);
+    const articles = [
+      {
+        touche: "1", nom: "Un bonnet de laine", detail: "+1 bonnet", prix: 15, image: "icones",
+        possible: () => this.vies < viesMax(this), refus: "Tu as déjà tous tes bonnets !", acheter: () => { this.vies++; }
+      },
+      {
+        touche: "2", nom: "Bouclier pour le niveau suivant", detail: "il prend un coup à ta place", prix: 12, image: "relique-bouclier",
+        possible: () => !this.registry.get("bouclier-temp"), refus: "Tu en as déjà un !", acheter: () => this.registry.set("bouclier-temp", true)
+      },
+      {
+        touche: "3", nom: "Boussole à cadeaux", detail: "une flèche montre le cadeau caché le plus proche", prix: 10, image: "cadeau",
+        possible: () => !this.registry.get("boussole"), refus: "Tu en as déjà une !", acheter: () => this.registry.set("boussole", true)
+      },
+    ];
+    const o = [];
+    const fixe = (x) => { x.setScrollFactor(0).setDepth(210); o.push(x); return x; };
+    fixe(this.add.rectangle(L_ECRAN / 2, H_ECRAN / 2, 1100, 640, 0x140f22, 0.95).setStrokeStyle(3, 0xf5c46b));
+    fixe(texte(this, L_ECRAN / 2, 165, "La boutique du Lampiste", 56, OR, POLICE_TITRE).setOrigin(0.5));
+    fixe(this.add.image(300, 250, "pnj-lampiste").setScale(1));
+    const bourse = fixe(texte(this, L_ECRAN / 2, 235, "", 32, CREME).setOrigin(0.5));
+    const message = fixe(texte(this, L_ECRAN / 2, 640, "", 28, OR).setOrigin(0.5));
+    const lignes = articles.map((a, i) => {
+      const y = 330 + i * 95;
+      fixe(this.add.rectangle(L_ECRAN / 2, y, 960, 80, 0x1f1a33).setStrokeStyle(2, 0xf5c46b, 0.4));
+      fixe(texteTouches(this, 430, y, `[${a.touche}]`, 30));
+      fixe(this.add.image(510, y, a.image, 0).setScale(a.image === "cadeau" ? 1 : 0.7));
+      fixe(texte(this, 560, y - 14, a.nom, 30, CREME, POLICE_TITRE).setOrigin(0, 0.5));
+      fixe(texte(this, 560, y + 18, a.detail, 20, CREME).setOrigin(0, 0.5).setAlpha(0.8));
+      const prix = fixe(texte(this, 1130, y, `${a.prix} éclats`, 30, OR, POLICE_TITRE).setOrigin(1, 0.5));
+      return prix;
+    });
+    fixe(texteTouches(this, L_ECRAN / 2, 700, "[Espace] continuer", 28));
+    const maj = () => {
+      bourse.setText(`Ta Lumière : ${this.lumierePortee || 0} éclats   •   Bonnets : ${this.vies}`);
+      articles.forEach((a, i) => lignes[i].setColor(a.possible() && (this.lumierePortee || 0) >= a.prix ? "#7CFC9A" : OR));
+    };
+    maj();
+    const acheter = (a) => {
+      const avant = this.lumierePortee || 0;
+      if (!a.possible()) { message.setText(a.refus); return; }
+      if (avant < a.prix) { sons.jouer("aie"); message.setText(`Il te manque ${a.prix - avant} éclats.`); return; }
+      this.lumierePortee = avant - a.prix;
+      a.acheter();
+      sons.jouer("livrer");
+      message.setText(`Merci ! ${avant} - ${a.prix} = ${this.lumierePortee} éclats`);
+      maj();
+    };
+    const ecoute = (e) => {
+      const a = articles.find((x) => x.touche === e.key);
+      if (a) acheter(a);
+    };
+    this.input.keyboard.on("keydown", ecoute);
+    this.time.delayedCall(300, () => this.input.keyboard.once("keydown-SPACE", () => {
+      this.input.keyboard.off("keydown", ecoute);
+      partir();
+    }));
+  }
+
+  // Boussole : une flèche au-dessus du héros montre le cadeau caché le plus proche
+  majBoussole() {
+    if (!this.fleche) return;
+    const j = this.joueur;
+    const k = this.cadeaux.getChildren().filter((c) => c.active).sort((a, b) => Phaser.Math.Distance.Between(j.x, j.y, a.x, a.y) - Phaser.Math.Distance.Between(j.x, j.y, b.x, b.y))[0];
+    if (!k) { this.fleche.setVisible(false); return; }
+    const a = Phaser.Math.Angle.Between(j.x, j.y, k.x, k.y);
+    this.fleche.setVisible(true).setPosition(j.x + Math.cos(a) * 60, j.y - 20 + Math.sin(a) * 60).setRotation(a);
+  }
+
+  // Atelier sombre : la Lumière portée sert de lampe (plus on a d'éclats, plus on voit loin)
+  creerObscurite() {
+    this.nuit = null;
+    if (!this.def.atelier) return;
+    if (!this.textures.exists("trou-lumiere")) {
+      const t = this.textures.createCanvas("trou-lumiere", 256, 256);
+      const c = t.getContext();
+      const g = c.createRadialGradient(128, 128, 10, 128, 128, 128);
+      g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.55, "rgba(0,0,0,0.85)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = g; c.fillRect(0, 0, 256, 256); t.refresh();
+    }
+    this.nuit = this.add.renderTexture(0, 0, L_ECRAN, H_ECRAN).setOrigin(0).setScrollFactor(0).setDepth(39);
+    this.brosse = this.make.image({ key: "trou-lumiere", add: false });
+    this.rayonLampe = 220;
+  }
+
+  majObscurite() {
+    if (!this.nuit) return;
+    const cam = this.cameras.main;
+    const cible = Math.min(480, 220 + 12 * (this.lumierePortee || 0));
+    this.rayonLampe += (cible - this.rayonLampe) * 0.08;
+    this.nuit.clear().fill(0x05030a, 0.9);
+    const vacille = 1 + Math.sin(this.time.now / 140) * 0.03;
+    this.brosse.setScale((this.rayonLampe * 2 * vacille) / 256);
+    this.nuit.erase(this.brosse, this.joueur.x - cam.scrollX, this.joueur.y - cam.scrollY);
+    // Les éclats brillent un peu dans le noir : ils montrent le chemin
+    this.brosse.setScale(0.35);
+    this.eclatsGroupe.getChildren().forEach((e) => {
+      const sx = e.x - cam.scrollX, sy = e.y - cam.scrollY;
+      if (e.active && sx > -50 && sx < L_ECRAN + 50 && sy > -50 && sy < H_ECRAN + 50) this.nuit.erase(this.brosse, sx, sy);
+    });
+    // Les reliques brillent dans le noir
+    this.brosse.setScale(1.1);
+    (this.reliques ? this.reliques.getChildren() : []).forEach((r) => r.active && this.nuit.erase(this.brosse, r.x - cam.scrollX, r.y - cam.scrollY));
   }
 
   // ---------- Ennemis ----------
@@ -3725,7 +4208,393 @@ class Jeu extends Phaser.Scene {
   }
 
   // ---------- Boucle de jeu ----------
+  // Remplace un dessin « graphics » (recalculé à chaque image) par des images figées, par tranches
+  cuireGraphics(g, y0, y1) {
+    const LT = 2048, h = Math.ceil(y1 - y0);
+    for (let x0 = 0; x0 < this.largeur; x0 += LT) {
+      const l = Math.min(LT, this.largeur - x0);
+      const rt = this.add.renderTexture(x0, y0, l, h).setOrigin(0).setDepth(g.depth);
+      rt.draw(g, -x0, -y0);
+    }
+    g.destroy();
+  }
+
+  // Les contours lumineux ne sont calculés que pour ce qui est à l'écran (gros gain de fluidité)
+  majFX() {
+    if (!this.objetsFX || !this.objetsFX.length) return;
+    this.compteurFX = ((this.compteurFX || 0) + 1) % 12;
+    if (this.compteurFX) return;
+    // Ordinateur qui peine (moins de 40 images/s pendant 3 s) : on passe en qualité allégée pour toute la partie
+    const fps = this.game.loop.actualFps;
+    this.tempsLent = fps < 40 ? (this.tempsLent || 0) + 12 : 0;
+    if (this.tempsLent > 180) this.registry.set("qualite-basse", true);
+    if (this.registry.get("qualite-basse")) {
+      this.objetsFX.forEach((o) => { if (o.active && o.preFX) { o.preFX.clear(); o.resetPipeline(); } });
+      this.objetsFX = [];
+      this.children.list.forEach((o) => { if (o.type === "ParticleEmitter" && o.frequency > 0 && o.frequency < 200) o.frequency *= 2; });
+      return;
+    }
+    const v = this.cameras.main.worldView;
+    this.objetsFX = this.objetsFX.filter((o) => o.active);
+    this.objetsFX.forEach((o) => {
+      const proche = o.visible && o.x > v.x - 200 && o.x < v.right + 200 && o.y > v.y - 300 && o.y < v.bottom + 300;
+      if (proche && !o.preFX.enabled) o.preFX.enable();
+      else if (!proche && o.preFX.enabled) { o.resetPipeline(); o.preFX.enabled = false; }
+    });
+  }
+
+  // Filet de sécurité : si le héros se retrouve coincé dans le sol, on le remonte à la surface
+  desincruster() {
+    const j = this.joueur;
+    if (!j || !j.body || !j.body.enable || this.finie) return;
+    const plein = (x, y) => "#~".includes((this.carte[Math.floor(y / CASE)] || "")[Math.floor(x / CASE)] || " ");
+    const cx = j.body.center.x, cy = j.body.center.y;
+    if (!plein(cx, cy) || !plein(cx, j.body.top + 4)) return;
+    let y = cy;
+    while (y > 0 && plein(cx, y)) y -= CASE;
+    j.setPosition(j.x, Math.floor(y / CASE) * CASE + CASE - j.body.height / 2 - 8).setVelocityY(0);
+  }
+
+  // Aimant : les éclats proches filent vers le héros ; le bouclier suit le héros
+  majPouvoirs() {
+    const j = this.joueur;
+    if (!j) return;
+    if (this.lumiereAffichee !== this.lumierePortee) { this.lumiereAffichee = this.lumierePortee; this.majInterface(); }
+    if (this.anneauBouclier) this.anneauBouclier.setPosition(j.x, j.y + 2).setVisible(!!this.bouclierPret && j.visible);
+    if (!this.registry.get("pouvoir-aimant") || !this.eclatsGroupe) return;
+    this.eclatsGroupe.getChildren().forEach((e) => {
+      if (!e.active) return;
+      const dx = j.x - e.x, dy = j.y - e.y;
+      if (dx * dx + dy * dy > 230 * 230) return;
+      e.x += dx * 0.12;
+      e.y += dy * 0.12;
+      if (e.body) e.body.updateFromGameObject ? e.body.updateFromGameObject() : e.body.reset(e.x, e.y);
+    });
+  }
+
+  majBouclier() {
+    if (!this.anneauBouclier) return;
+    this.tweens.add({ targets: this.anneauBouclier, scale: this.bouclierPret ? { from: 1.6, to: 1 } : 2, alpha: this.bouclierPret ? { from: 0, to: 0.8 } : 0, duration: 300 });
+  }
+
+  // Les reliques de l'atelier secret : 4 pouvoirs, posés sur des socles le long du niveau
+  poserReliques() {
+    this.reliques = this.physics.add.staticGroup();
+    if (!this.secret) return;
+    texturesReliques(this);
+    const W = this.carte[0].length;
+    RELIQUES.forEach((r, i) => {
+      if (this.registry.get("pouvoir-" + r.cle)) return;
+      let col = Math.floor(W * (0.18 + i * 0.21));
+      let rs = null;
+      for (let k = 0; k < 12 && rs === null; k++) { rs = this.hautSol(col + k); if (rs !== null) col += k; }
+      if (rs === null) return;
+      const x = col * CASE + CASE / 2, sol = rs * CASE;
+      const socle = "relique-" + r.cle + "-socle";
+      if (this.textures.exists(socle)) {
+        // Relique peinte posée sur son piédestal de pierre
+        const halo = this.add.image(x, sol - 80, "lueur").setTint(0xffc860).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75).setAlpha(0.55).setDepth(4.5);
+        this.tweens.add({ targets: halo, alpha: 0.25, scale: 0.6, duration: 1100, yoyo: true, repeat: -1 });
+        const o = this.reliques.create(x, sol + 4, socle).setOrigin(0.5, 1).setDepth(5).setScale(1.05).refreshBody();
+        o.setData({ relique: r, halo });
+        const nom = texte(this, x, sol - o.displayHeight - 24, r.nom, 22, OR, POLICE_TITRE).setOrigin(0.5).setDepth(5);
+        o.setData("nom", nom);
+        return;
+      }
+      this.add.rectangle(x, sol, 70, 26, 0x2a2140).setOrigin(0.5, 1).setStrokeStyle(2, 0xf5c46b, 0.6).setDepth(4);
+      const halo = this.add.image(x, sol - 70, "lueur").setTint(0xffc860).setBlendMode(Phaser.BlendModes.ADD).setScale(0.6).setAlpha(0.6).setDepth(4.5);
+      this.tweens.add({ targets: halo, alpha: 0.3, scale: 0.5, duration: 900, yoyo: true, repeat: -1 });
+      const cleImage = r.cle === "bonnet" && !this.textures.exists("relique-bonnet") ? "icones" : "relique-" + r.cle;
+      const o = this.reliques.create(x, sol - 70, cleImage, 0).setDepth(5).setScale(1.1);
+      if (r.cle === "bonnet") o.setTint(0xffd27a);
+      o.setData({ relique: r, halo });
+      this.tweens.add({ targets: o, y: o.y - 12, duration: 1000, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+      const nom = texte(this, x, sol - 140, r.nom, 22, OR, POLICE_TITRE).setOrigin(0.5).setDepth(5);
+      o.setData("nom", nom);
+    });
+    this.physics.add.overlap(this.joueur, this.reliques, (j, o) => this.prendreRelique(o));
+  }
+
+  prendreRelique(o) {
+    if (!o.active) return;
+    const r = o.getData("relique");
+    this.registry.set("pouvoir-" + r.cle, true);
+    o.getData("halo").destroy();
+    o.getData("nom").destroy();
+    this.fxOr.explode(50, o.x, o.y);
+    o.destroy();
+    sons.jouer("victoire");
+    this.cameras.main.flash(250, 255, 220, 150);
+    if (r.cle === "bonnet") this.vies = viesMax(this);
+    if (r.cle === "bouclier") { this.bouclierPret = true; this.majBouclier(); }
+    this.majInterface();
+    this.afficherPouvoirs();
+    // Grand panneau qui explique le pouvoir
+    const fond = this.add.rectangle(L_ECRAN / 2, 300, 820, 190, 0x140f22, 0.92).setStrokeStyle(3, 0xf5c46b);
+    const t1 = texte(this, L_ECRAN / 2, 245, "Nouveau pouvoir : " + r.nom, 40, OR, POLICE_TITRE).setOrigin(0.5);
+    const t2 = texte(this, L_ECRAN / 2, 325, r.texte, 30).setOrigin(0.5).setAlign("center");
+    const tout = [fond, t1, t2];
+    tout.forEach((x) => x.setScrollFactor(0).setDepth(120).setAlpha(0));
+    this.tweens.add({ targets: tout, alpha: 1, duration: 300, hold: 3200, yoyo: true, onComplete: () => tout.forEach((x) => x.destroy()) });
+  }
+
+  // Petites icônes des pouvoirs gagnés, sous les bonnets
+  afficherPouvoirs() {
+    texturesReliques(this);
+    (this.iconesPouvoirs || []).forEach((i) => i.destroy());
+    this.iconesPouvoirs = [];
+    RELIQUES.filter((r) => r.cle !== "bonnet" && this.registry.get("pouvoir-" + r.cle)).forEach((r, i) => {
+      const ic = this.add.image(40 + i * 44, 104, "relique-" + r.cle).setScale(0.6).setScrollFactor(0).setDepth(101);
+      this.iconesPouvoirs.push(ic);
+    });
+  }
+
+  // ---------- Personnages, quêtes et dialogues ----------
+  poserQuete() {
+    this.pnj = null;
+    this.objetsQuete = null;
+    const q = !this.secret && QUETES[this.numero];
+    if (!q) return;
+    texturesPnj(this);
+    const etat = this.registry.get("quete-" + q.id) || 0;
+    const W = this.carte[0].length;
+    // Le personnage attend sur un sol plat, près de la position prévue
+    let col = Math.floor(W * q.position), rs = null;
+    for (let k = 0; k < 20 && rs === null; k++) { const c = col + (k % 2 ? -1 : 1) * Math.ceil(k / 2); rs = this.hautSol(c); if (rs !== null) col = c; }
+    if (rs === null) return;
+    const x = col * CASE + CASE / 2, y = rs * CASE;
+    const peint = this.textures.get(q.image).frameTotal > 2;
+    const pnj = this.add.sprite(x, y + 2, q.image, peint && etat >= 3 ? 3 : 0).setOrigin(0.5, 1).setDepth(6)
+      .setScale(peint ? 1 : q.image === "pnj-lina" ? 1.25 : 1.15);
+    // Les personnages peints regardent vers la droite : on les tourne vers le joueur qui arrive de la gauche
+    pnj.setFlipX(peint || q.image === "pnj-lina" || q.image === "pnj-lampiste");
+    pnj.setData("peint", peint);
+    this.tweens.add({ targets: pnj, scaleY: pnj.scaleY * 1.03, duration: 1100, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    const nom = texte(this, x, y - pnj.displayHeight - 22, q.pnj, 22, CREME, POLICE_TITRE).setOrigin(0.5).setDepth(6);
+    const marque = texte(this, x, y - pnj.displayHeight - 58, etat >= 3 ? "" : etat === 0 ? "!" : "?", 46, OR, POLICE_TITRE).setOrigin(0.5).setDepth(6);
+    this.tweens.add({ targets: marque, y: marque.y - 10, duration: 500, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    const indice = texteTouches(this, x, y - pnj.displayHeight - 100, "[E] Parler", 22).setDepth(30).setAlpha(0);
+    this.pnj = { q, sprite: pnj, marque, indice };
+    // Objets de la quête : on remplace des éclats déjà placés (donc toujours atteignables)
+    this.objetsQuete = this.physics.add.staticGroup();
+    this.trouvesQuete = 0;
+    if (etat >= 2) { this.trouvesQuete = q.objets.length; return; }
+    const eclats = this.eclatsGroupe.getChildren().slice();
+    q.objets.forEach((f) => {
+      const cible = W * CASE * f;
+      const e = eclats.filter((o) => o.active && !o.pris).sort((a, b) => Math.abs(a.x - cible) - Math.abs(b.x - cible))[0];
+      if (!e) return;
+      e.pris = true;
+      const o = this.objetsQuete.create(e.x, e.y - 6, q.objet).setDepth(9);
+      this.contour(o, 0xffd27a, 1.6);
+      this.tweens.add({ targets: o, y: o.y - 10, duration: 800, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+      o.setVisible(etat >= 1);
+      if (o.body) o.body.enable = etat >= 1;
+      e.destroy();
+      this.totalEclats = Math.max(0, (this.totalEclats || 0) - 1);
+    });
+    this.physics.add.overlap(this.joueur, this.objetsQuete, (j, o) => this.ramasserObjetQuete(o));
+  }
+
+  ramasserObjetQuete(o) {
+    if (!o.active || !o.visible) return;
+    const q = this.pnj.q;
+    this.fxOr.explode(25, o.x, o.y);
+    o.destroy();
+    this.trouvesQuete++;
+    sons.jouer("livrer");
+    const t = q.objets.length;
+    if (this.trouvesQuete >= t) {
+      this.registry.set("quete-" + q.id, 2);
+      this.pnj.marque.setText("?").setColor("#7CFC9A");
+      this.bulle(this.joueur.x, this.joueur.y - 80, `${t > 1 ? `Les ${t} ${q.nomObjet}` : `Les ${q.nomObjet}`} !\nRetourne voir ${q.pnj}`, 30);
+    } else this.bulle(this.joueur.x, this.joueur.y - 80, `${q.nomObjet} : ${this.trouvesQuete} / ${t}`, 30);
+  }
+
+  // ---------- Ponts de Lumière : on dépense ses éclats pour faire apparaître un pont doré ----------
+  poserPonts() {
+    this.socles = [];
+    if (this.secret) return;
+    const W = this.carte[0].length;
+    const departs = this.traineaux ? this.traineaux.getChildren().map((t) => Math.floor(t.getData("departX") / CASE)) : [];
+    let col = 6, n = 0;
+    while (col < W - 6 && n < 2) {
+      if (this.hautSol(col) !== null || this.hautSol(col - 1) === null) { col++; continue; }
+      let fin = col;
+      while (fin < W && this.hautSol(fin) === null) fin++;
+      const largeur = fin - col, rg = this.hautSol(col - 1), rd = this.hautSol(fin);
+      const libre = !departs.some((d) => d >= col - 4 && d <= fin + 2) && !(this.pnj && Math.abs(this.pnj.sprite.x / CASE - col) < 6);
+      if (largeur >= 3 && largeur <= 9 && rd !== null && Math.abs(rg - rd) <= 1 && libre && fin < W - 4) {
+        this.creerSocle(col - 1, rg, col, fin, Math.min(rg, rd));
+        n++;
+      }
+      col = fin + 1;
+    }
+  }
+
+  creerSocle(colSocle, rangSol, deb, fin, rangPont) {
+    const x = colSocle * CASE + CASE / 2 - 10, y = rangSol * CASE;
+    const prix = fin - deb; // une planche de Lumière = un éclat
+    const pied = this.add.rectangle(x, y, 34, 56, 0x2a2140).setOrigin(0.5, 1).setStrokeStyle(2, 0xf5c46b, 0.7).setDepth(5);
+    const flamme = this.add.image(x, y - 66, "lueur").setTint(0xffc860).setBlendMode(Phaser.BlendModes.ADD).setScale(0.25).setAlpha(0.5).setDepth(5.1);
+    this.tweens.add({ targets: flamme, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 });
+    const etiquette = texte(this, x, y - 110, `${prix} éclats`, 24, OR, POLICE_TITRE).setOrigin(0.5).setDepth(16);
+    const indice = texteTouches(this, x, y - 145, "[E] Pont de Lumière", 20).setDepth(30).setAlpha(0);
+    this.socles.push({ x, y, prix, deb, fin, rangPont, pied, flamme, etiquette, indice, fait: false });
+  }
+
+  payerPont(s) {
+    const porte = this.lumierePortee || 0;
+    if (porte < s.prix) {
+      sons.jouer("aie");
+      this.bulle(s.x, s.y - 190, `Il faut ${s.prix} éclats. Tu en as ${porte} : il en manque ${s.prix - porte} !`, 26, "#FFB0B0");
+      return;
+    }
+    s.fait = true;
+    this.lumierePortee = porte - s.prix;
+    this.majInterface();
+    s.etiquette.destroy();
+    s.indice.destroy();
+    this.tweens.add({ targets: s.flamme, scale: 0.6, alpha: 0.8, duration: 400 });
+    this.bulle(s.x, s.y - 160, `${porte} - ${s.prix} = ${this.lumierePortee}`, 28);
+    // Les planches apparaissent une à une, on compte avec elles
+    for (let i = 0; i < s.prix; i++) {
+      this.time.delayedCall(150 + i * 160, () => {
+        const px = (s.deb + i) * CASE + CASE / 2, py = s.rangPont * CASE;
+        const planche = this.plateformes.create(px, py + 6, "plateforme").setTint(0xffd27a).setDepth(4);
+        planche.setDisplaySize(CASE, 12).refreshBody();
+        planche.body.checkCollision.down = false;
+        planche.body.checkCollision.left = false;
+        planche.body.checkCollision.right = false;
+        const lu = this.add.image(px, py + 6, "lueur").setTint(0xffc860).setBlendMode(Phaser.BlendModes.ADD).setScale(0.35, 0.12).setAlpha(0.7).setDepth(3.9);
+        this.tweens.add({ targets: lu, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
+        this.fxOr.explode(6, px, py);
+        const num = texte(this, px, py - 30, String(i + 1), 26, OR, POLICE_TITRE).setOrigin(0.5).setDepth(16);
+        this.tweens.add({ targets: num, y: num.y - 40, alpha: 0, duration: 800, onComplete: () => num.destroy() });
+        sons.jouer("eclat");
+      });
+    }
+    // Au milieu du pont, un trésor de Lumière : un bonnet en plus
+    this.time.delayedCall(300 + s.prix * 160, () => {
+      const mx = (s.deb + s.prix / 2) * CASE, my = s.rangPont * CASE - 34;
+      const t = this.tresors.create(mx, my, "cadeau").setTint(0xffd98a).setScale(1.15).setDepth(9);
+      this.contour(t, 0xffc46b, 2);
+      this.tweens.add({ targets: t, angle: { from: -6, to: 6 }, duration: 700, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    });
+  }
+
+  majSocles() {
+    (this.socles || []).forEach((s) => {
+      if (s.fait) return;
+      const pres = Math.abs(this.joueur.x - s.x) < 100 && Math.abs(this.joueur.y - s.y) < 140;
+      s.indice.setAlpha(s.indice.alpha + ((pres ? 1 : 0) - s.indice.alpha) * 0.2);
+      s.etiquette.setColor((this.lumierePortee || 0) >= s.prix ? "#7CFC9A" : OR);
+    });
+  }
+
+  interagir() {
+    if (this.enDialogue) return this.suiteDialogue();
+    const socle = (this.socles || []).find((s) => !s.fait && Math.abs(this.joueur.x - s.x) < 100 && Math.abs(this.joueur.y - s.y) < 140);
+    if (socle && !this.enPause && !this.finie) return this.payerPont(socle);
+    if (!this.pnj || this.enPause || this.finie || this.time.now - (this.finDialogueT || -9999) < 500) return;
+    const { q, sprite } = this.pnj;
+    if (Math.abs(this.joueur.x - sprite.x) > 110 || Math.abs(this.joueur.y - (sprite.y - 40)) > 140) return;
+    const etat = this.registry.get("quete-" + q.id) || 0;
+    if (etat === 0) {
+      this.dialogue(q.pnj, q.debut, () => {
+        this.registry.set("quete-" + q.id, 1);
+        this.pnj.marque.setText("?");
+        this.objetsQuete.getChildren().forEach((o) => { o.setVisible(true); o.body.enable = true; this.fxOr.explode(8, o.x, o.y); });
+      });
+    } else if (etat === 1) this.dialogue(q.pnj, q.rappel(this.trouvesQuete, q.objets.length));
+    else if (etat === 2) {
+      this.dialogue(q.pnj, q.fin, () => {
+        this.registry.set("quete-" + q.id, 3);
+        this.pnj.marque.setText("");
+        this.vies = Math.min(this.vies + 1, viesMax(this));
+        this.score += 500;
+        if (q.recompense === "carte") this.registry.set("carte", true);
+        if (q.recompense === "eclats") this.lumierePortee = (this.lumierePortee || 0) + 8;
+        sons.jouer("victoire");
+        this.fxOr.explode(60, sprite.x, sprite.y - 60);
+        this.cameras.main.flash(200, 255, 220, 150);
+        this.majInterface();
+        this.bulle(sprite.x, sprite.y - 170, q.recompense === "carte" ? "+1 bonnet  •  Carte de Givrebourg !" : "+1 bonnet  •  +8 Lumière", 30);
+      });
+    } else this.dialogue(q.pnj, ["Merci encore, petit porteur de Lumière !"]);
+  }
+
+  // Boîte de dialogue en bas de l'écran, texte écrit lettre par lettre
+  dialogue(nom, lignes, fin) {
+    this.enDialogue = true;
+    this.physics.pause();
+    this.joueur.anims.play("attente", true);
+    const fond = this.add.rectangle(L_ECRAN / 2, H_ECRAN - 130, 1320, 200, 0x140f22, 0.94).setStrokeStyle(3, 0xf5c46b);
+    const tNom = texte(this, 190, H_ECRAN - 215, nom, 30, OR, POLICE_TITRE).setOrigin(0, 0.5);
+    const tTexte = texte(this, 190, H_ECRAN - 175, "", 30).setOrigin(0, 0).setWordWrapWidth(1220);
+    const tSuite = texteTouches(this, L_ECRAN - 210, H_ECRAN - 52, "[E] suite", 22);
+    this.boiteDialogue = [fond, tNom, tTexte, tSuite];
+    this.boiteDialogue.forEach((o) => o.setScrollFactor(0).setDepth(160));
+    this.dlg = { lignes, i: -1, tTexte, fin, ecrit: true };
+    this.suiteDialogue();
+  }
+
+  suiteDialogue() {
+    const d = this.dlg;
+    if (!d) return;
+    if (!d.ecrit) { // un appui pendant l'écriture affiche toute la ligne
+      d.minuteur.remove(); d.tTexte.setText(d.lignes[d.i]); d.ecrit = true; return;
+    }
+    d.i++;
+    if (d.i >= d.lignes.length) {
+      this.boiteDialogue.forEach((o) => o.destroy());
+      this.dlg = null;
+      this.finDialogueT = this.time.now;
+      this.physics.resume();
+      this.time.delayedCall(150, () => {
+        this.enDialogue = false;
+        [this.fleches.space, this.fleches.up].forEach((k) => Phaser.Input.Keyboard.JustDown(k));
+      });
+      if (d.fin) d.fin();
+      return;
+    }
+    const ligne = d.lignes[d.i];
+    let n = 0;
+    d.ecrit = false;
+    d.tTexte.setText("");
+    sons.jouer("eclat");
+    d.minuteur = this.time.addEvent({
+      delay: 28, repeat: ligne.length - 1, callback: () => {
+        d.tTexte.setText(ligne.slice(0, ++n));
+        if (n >= ligne.length) d.ecrit = true;
+      }
+    });
+  }
+
+  majPnj() {
+    if (!this.pnj) return;
+    // Pose du personnage : 0 attend, 1 parle, 2 montre le chemin, 3 heureux (quête finie)
+    const sp = this.pnj.sprite;
+    if (sp.getData("peint")) {
+      const etat = this.registry.get("quete-" + this.pnj.q.id) || 0;
+      const pose = this.enDialogue ? (etat >= 2 ? 3 : etat === 1 ? 2 : 1) : etat >= 3 ? 3 : 0;
+      if (sp.frame.name !== pose) sp.setFrame(pose);
+    }
+    const { sprite, indice } = this.pnj;
+    const pres = Math.abs(this.joueur.x - sprite.x) < 110 && Math.abs(this.joueur.y - (sprite.y - 40)) < 140 && !this.enDialogue;
+    indice.setAlpha(indice.alpha + ((pres ? 1 : 0) - indice.alpha) * 0.2);
+    sprite.setFlipX(this.joueur.x < sprite.x);
+  }
+
   update(temps) {
+    this.majPnj();
+    this.majSocles();
+    this.majObscurite();
+    this.majBoussole();
+    if (this.enDialogue) { this.joueur.setVelocityX(0); return; }
+    this.majPouvoirs();
+    this.desincruster();
+    this.majFX();
     this.majPanoramas();
     this.majPoissons();
     // Parallaxe : plus c'est loin, moins ça bouge
@@ -3798,6 +4667,19 @@ class Jeu extends Phaser.Scene {
       this.tempsSol = -1000;
       this.tempsAppuiSaut = -1000;
       sons.jouer("saut");
+    }
+    // Bottes de givre : un deuxième saut en l'air
+    if (auSol) this.doubleFait = false;
+    else if (appuiSaut && !peutSauter && !this.pique && !this.doubleFait && this.registry.get("pouvoir-bottes") && !(this.jetpackFin > this.time.now)) {
+      this.doubleFait = true;
+      j.setVelocityY(SAUT * 0.88);
+      this.sautEnCours = true;
+      this.tempsAppuiSaut = -1000;
+      sons.jouer("saut");
+      this.add.particles(j.x, j.y + 26, "flocon", {
+        speedX: { min: -160, max: 160 }, speedY: { min: 20, max: 120 }, scale: { start: 1.4, end: 0 }, tint: [0xd8ecff, 0xffffff],
+        lifespan: 450, quantity: 14, emitting: false,
+      }).setDepth(19).explode(14);
     }
     // Lâcher la touche tôt = saut plus court
     if (this.sautEnCours && !toucheSaut && corps.velocity.y < SAUT_COURT) j.setVelocityY(SAUT_COURT);
@@ -4453,7 +5335,7 @@ class Boss extends Phaser.Scene {
   creerInterface() {
     this.add.rectangle(0, 0, L_ECRAN, 84, 0x0d0a18, 0.7).setOrigin(0).setDepth(100).setScrollFactor(0);
     this.iconesVies = [];
-    for (let i = 0; i < 5; i++) this.iconesVies.push(this.add.image(46 + i * 52, 42, "icones", 0).setDepth(101).setScrollFactor(0));
+    for (let i = 0; i < viesMax(this); i++) this.iconesVies.push(this.add.image(46 + i * 52, 42, "icones", 0).setDepth(101).setScrollFactor(0));
     texte(this, L_ECRAN / 2, 26, "Le Grand Éteigneur", 26, "#C9B8FF", POLICE_TITRE).setOrigin(0.5).setDepth(101).setScrollFactor(0);
     this.barre = this.add.rectangle(L_ECRAN / 2 - 300, 58, 600, 14, 0xb48cff).setOrigin(0, 0.5).setDepth(101).setScrollFactor(0);
     this.add.rectangle(L_ECRAN / 2, 58, 604, 18).setStrokeStyle(2, 0xf4eedd).setDepth(101).setScrollFactor(0);
@@ -5039,6 +5921,9 @@ const config = {
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   parent: "jeu",
   backgroundColor: "#1E1A2E",
+  // 60 images/s maximum (les écrans 120-144 Hz dessinaient 2 fois plus pour rien) et carte graphique rapide
+  fps: { target: 60, limit: 60 },
+  render: { powerPreference: "high-performance" },
   physics: {
     default: "arcade",
     arcade: { gravity: { y: 2000 }, debug: false },
